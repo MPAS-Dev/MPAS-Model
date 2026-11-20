@@ -271,9 +271,9 @@
                      description="The name of a text file containing a list of vertical coordinate (zeta) values in increasing order at layer interfaces."
                      possible_values="Any valid filename"/>
 
-                <nml_option name="config_blend_bdy_terrain"     type="logical"       default_value="false"
+                <nml_option name="config_blend_bdy_terrain"     type="logical"       default_value="true"
                      units="-"
-                     description="Whether to blend terrain along domain boundaries with first-guess terrain. This option takes effect only when config_vertical_grid = true, and it is only useful for limited-area domains."
+                     description="Whether to blend terrain along domain boundaries with first-guess terrain. This option takes effect only when config_vertical_grid = true, and it only affects limited-area domains."
                      possible_values="true or false"/>
 
         </nml_record>
