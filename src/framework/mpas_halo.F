@@ -533,7 +533,7 @@ module mpas_halo
     !>  exchange group.
     !
     !-----------------------------------------------------------------------
-    subroutine mpas_halo_exch_group_full_halo_exch(domain, groupName, withGPUAwareMPI, iErr)
+    subroutine mpas_halo_exch_group_full_halo_exch(domain, groupName, iErr)
 
 #ifdef MPAS_USE_MPI_F08
         use mpi_f08, only : MPI_Datatype, MPI_Comm
@@ -565,7 +565,6 @@ module mpas_halo
         ! Arguments
         type (domain_type), intent(inout) :: domain
         character (len=*), intent(in) :: groupName
-        logical, optional, intent(in) :: withGPUAwareMPI
         integer, optional, intent(out) :: iErr
 
         ! Local variables
@@ -581,7 +580,6 @@ module mpas_halo
         integer :: comm
 #endif
         integer :: mpi_ierr
-        logical:: useGPUAwareMPI
         type (mpas_halo_group), pointer :: group
         integer, dimension(:), pointer :: compactHaloInfo
         integer, dimension(:), pointer :: compactSendLists
@@ -598,11 +596,6 @@ module mpas_halo
 
         if (present(iErr)) then
            iErr = 0
-        end if
-
-        useGPUAwareMPI = .false.
-        if (present(withGPUAwareMPI)) then
-           useGPUAwareMPI = withGPUAwareMPI
         end if
 
         !
@@ -648,7 +641,7 @@ module mpas_halo
                 bufstart = group % groupRecvOffsets(i)
                 bufend = group % groupRecvOffsets(i) + group % groupRecvCounts(i) - 1
 !TO DO: how do we determine appropriate type here?
-                !$acc host_data use_device(group % recvBuf) if(useGPUAwareMPI)
+                !$acc host_data use_device(group % recvBuf)
                 call MPI_Irecv(group % recvBuf(bufstart:bufend), group % groupRecvCounts(i), MPI_REALKIND, &
                                group % groupRecvNeighbors(i), group % groupRecvNeighbors(i), comm, &
                                group % recvRequests(i), mpi_ierr)
@@ -694,7 +687,7 @@ module mpas_halo
                     !
                     ! Pack send buffer for all neighbors for current field
                     !
-                    !$acc parallel default(present) attach(group % fields(i) % r1arr) if(useGPUAwareMPI)
+                    !$acc parallel default(present) attach(group % fields(i) % r1arr)
                     !$acc loop gang collapse(2)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
@@ -723,7 +716,7 @@ module mpas_halo
                     ! Present should also cause an attach action. OpenACC Spec2.7 Section 2.7.2 describes 'attach action'
                     ! !$acc data present(group) present(group % fields(i)) present(group % sendBuf(:), group % fields(i) % sendListSrc(:,:,:))
 
-                    !$acc parallel default(present) attach(group % fields(i) % r2arr) if(useGPUAwareMPI)
+                    !$acc parallel default(present) attach(group % fields(i) % r2arr)
                     !$acc loop gang collapse(3)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
@@ -750,7 +743,7 @@ module mpas_halo
                     !
                     ! Pack send buffer for all neighbors for current field
                     !
-                    !$acc parallel default(present) attach(group % fields(i) % r3arr) if(useGPUAwareMPI)
+                    !$acc parallel default(present) attach(group % fields(i) % r3arr)
                     !$acc loop gang collapse(4)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
@@ -782,7 +775,7 @@ module mpas_halo
                 bufstart = group % groupSendOffsets(i)
                 bufend = group % groupSendOffsets(i) + group % groupSendCounts(i) - 1
 !TO DO: how do we determine appropriate type here?
-                !$acc host_data use_device(group % sendBuf) if(useGPUAwareMPI)
+                !$acc host_data use_device(group % sendBuf)
                 call MPI_Isend(group % sendBuf(bufstart:bufend), group % groupSendCounts(i), MPI_REALKIND, &
                                group % groupSendNeighbors(i), rank, comm, &
                                group % sendRequests(i), mpi_ierr)
@@ -841,7 +834,7 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r1arr) if(useGPUAwareMPI)
+                        !$acc parallel default(present) attach(group % fields(i) % r1arr)
                         !$acc loop gang
                         do iHalo = 1, nHalos
                             !$acc loop vector
@@ -861,7 +854,7 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r2arr) if(useGPUAwareMPI)
+                        !$acc parallel default(present) attach(group % fields(i) % r2arr)
                         !$acc loop gang
                         do iHalo = 1, nHalos
                             !$acc loop worker
@@ -884,7 +877,7 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r3arr) if(useGPUAwareMPI)
+                        !$acc parallel default(present) attach(group % fields(i) % r3arr)
                         !$acc loop gang collapse(2)
                         do iHalo = 1, nHalos
                             do j = 1, maxNRecvList
