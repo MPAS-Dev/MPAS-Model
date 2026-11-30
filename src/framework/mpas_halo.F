@@ -289,18 +289,27 @@ module mpas_halo
         ! Always copy in the main data member first
         !$acc enter data copyin(newGroup)
         ! Then the data in the members of the type
-        !$acc enter data copyin(newGroup % recvBuf(:), newGroup % sendBuf(:))
+        ! The capture modifier asks for a discrete device copy of data that host and
+        ! device would otherwise share, and binds device references to that copy.
+        ! Here it is what lets host_data use_device in the exchange hand MPI a true
+        ! device pointer rather than a shared one.
+        !$acc enter data copyin(capture: newGroup % recvBuf(:), newGroup % sendBuf(:))
         !$acc enter data copyin(newGroup % fields(:))
+        ! capture likewise separates the index arrays from the host-written metadata
+        ! they are allocated alongside, which otherwise shares pages with them and
+        ! migrates back and forth on every pack and unpack. refactor_lists above is
+        ! their only writer, so one copyin here is sufficient; a later host-side write
+        ! would need an !$acc update device.
         do i = 1, newGroup % nFields
             !$acc enter data copyin(newGroup % fields(i))
-            !$acc enter data copyin(newGroup % fields(i) % nSendLists(:,:))
-            !$acc enter data copyin(newGroup % fields(i) % packOffsets(:))
-            !$acc enter data copyin(newGroup % fields(i) % sendListSrc(:,:,:))
-            !$acc enter data copyin(newGroup % fields(i) % sendListDst(:,:,:))
-            !$acc enter data copyin(newGroup % fields(i) % nRecvLists(:,:))
-            !$acc enter data copyin(newGroup % fields(i) % unpackOffsets(:))
-            !$acc enter data copyin(newGroup % fields(i) % recvListSrc(:,:,:))
-            !$acc enter data copyin(newGroup % fields(i) % recvListDst(:,:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % nSendLists(:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % packOffsets(:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % sendListSrc(:,:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % sendListDst(:,:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % nRecvLists(:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % unpackOffsets(:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % recvListSrc(:,:,:))
+            !$acc enter data copyin(capture: newGroup % fields(i) % recvListDst(:,:,:))
         end do
 
     end subroutine mpas_halo_exch_group_complete
@@ -544,6 +553,7 @@ module mpas_halo
         use mpi
 #endif
         use mpas_derived_types, only : domain_type, mpas_halo_group, MPAS_HALO_REAL, MPAS_LOG_CRIT
+        use mpas_kind_types, only : RKIND
         use mpas_pool_routines, only : mpas_pool_get_array
         use mpas_log, only : mpas_log_write
 
@@ -592,6 +602,16 @@ module mpas_halo
         integer :: maxNRecvList
         integer, dimension(:,:,:), CONTIGUOUS pointer :: recvListSrc, recvListDst
         integer, dimension(:), CONTIGUOUS pointer :: unpackOffsets
+        ! Local aliases for the field arrays, hoisted in the same way as the send and
+        ! recv lists above. Referencing group % fields(i) % rNarr inside a compute
+        ! construct makes both the kernel's dereference and the matching attach/detach
+        ! write land on the managed-memory descriptor page of the derived type, so under
+        ! -gpu=mem:managed that page migrates host->device and back once per field per
+        ! exchange. A local pointer descriptor lives in ordinary host memory, so neither
+        ! half of that round trip happens.
+        real (kind=RKIND), dimension(:), pointer :: r1arr
+        real (kind=RKIND), dimension(:,:), pointer :: r2arr
+        real (kind=RKIND), dimension(:,:,:), pointer :: r3arr
 
 
         if (present(iErr)) then
@@ -632,6 +652,9 @@ module mpas_halo
 #endif
         rank = group % fields(1) % compactHaloInfo(8)
 
+        ! sbuf/rbuf are shorthand; the buffers are captured for the group's lifetime
+        ! in mpas_halo_exch_group_complete.
+        associate(sbuf => group % sendBuf, rbuf => group % recvBuf)
 
         !
         ! Initiate non-blocking MPI receives for all neighbors
@@ -641,8 +664,8 @@ module mpas_halo
                 bufstart = group % groupRecvOffsets(i)
                 bufend = group % groupRecvOffsets(i) + group % groupRecvCounts(i) - 1
 !TO DO: how do we determine appropriate type here?
-                !$acc host_data use_device(group % recvBuf)
-                call MPI_Irecv(group % recvBuf(bufstart:bufend), group % groupRecvCounts(i), MPI_REALKIND, &
+                !$acc host_data use_device(rbuf)
+                call MPI_Irecv(rbuf(bufstart:bufend), group % groupRecvCounts(i), MPI_REALKIND, &
                                group % groupRecvNeighbors(i), group % groupRecvNeighbors(i), comm, &
                                group % recvRequests(i), mpi_ierr)
                 !$acc end host_data
@@ -683,19 +706,20 @@ module mpas_halo
                 case (1)
                     call mpas_pool_get_array(domain % blocklist % allFields, trim(group % fields(i) % fieldName), &
                                              group % fields(i) % r1arr, timeLevel=group % fields(i) % timeLevel)
+                    r1arr => group % fields(i) % r1arr
 
                     !
                     ! Pack send buffer for all neighbors for current field
                     !
-                    !$acc parallel default(present) attach(group % fields(i) % r1arr)
+                    !$acc parallel default(present)
                     !$acc loop gang collapse(2)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
                             !$acc loop vector
                             do j = 1, maxNSendList
                                 if (j <= nSendLists(iHalo,iEndp)) then
-                                    group % sendBuf(packOffsets(iEndp) + sendListDst(j,iHalo,iEndp)) = &
-                                        group % fields(i) % r1arr(sendListSrc(j,iHalo,iEndp))
+                                    sbuf(packOffsets(iEndp) + sendListDst(j,iHalo,iEndp)) = &
+                                        r1arr(sendListSrc(j,iHalo,iEndp))
                                 end if
                             end do
                         end do
@@ -708,6 +732,7 @@ module mpas_halo
                 case (2)
                     call mpas_pool_get_array(domain % blocklist % allFields, trim(group % fields(i) % fieldName), &
                                              group % fields(i) % r2arr, timeLevel=group % fields(i) % timeLevel)
+                    r2arr => group % fields(i) % r2arr
 
                     !
                     ! Pack send buffer for all neighbors for current field
@@ -716,7 +741,7 @@ module mpas_halo
                     ! Present should also cause an attach action. OpenACC Spec2.7 Section 2.7.2 describes 'attach action'
                     ! !$acc data present(group) present(group % fields(i)) present(group % sendBuf(:), group % fields(i) % sendListSrc(:,:,:))
 
-                    !$acc parallel default(present) attach(group % fields(i) % r2arr)
+                    !$acc parallel default(present)
                     !$acc loop gang collapse(3)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
@@ -724,8 +749,8 @@ module mpas_halo
                                 !$acc loop vector
                                 do i1 = 1, dim1
                                     if (j <= nSendLists(iHalo,iEndp)) then
-                                        group % sendBuf(packOffsets(iEndp) + dim1 * (sendListDst(j,iHalo,iEndp) - 1) + i1) = &
-                                            group % fields(i) % r2arr(i1, sendListSrc(j,iHalo,iEndp))
+                                        sbuf(packOffsets(iEndp) + dim1 * (sendListDst(j,iHalo,iEndp) - 1) + i1) = &
+                                            r2arr(i1, sendListSrc(j,iHalo,iEndp))
                                     end if
                                 end do
                             end do
@@ -739,11 +764,12 @@ module mpas_halo
                 case (3)
                     call mpas_pool_get_array(domain % blocklist % allFields, trim(group % fields(i) % fieldName), &
                                              group % fields(i) % r3arr, group % fields(i) % timeLevel)
+                    r3arr => group % fields(i) % r3arr
 
                     !
                     ! Pack send buffer for all neighbors for current field
                     !
-                    !$acc parallel default(present) attach(group % fields(i) % r3arr)
+                    !$acc parallel default(present)
                     !$acc loop gang collapse(4)
                     do iEndp = 1, nSendEndpts
                         do iHalo = 1, nHalos
@@ -752,9 +778,9 @@ module mpas_halo
                                 !$acc loop vector
                                 do i1 = 1, dim1
                                     if (j <= nSendLists(iHalo,iEndp)) then
-                                        group % sendBuf(packOffsets(iEndp) + dim1*dim2*(sendListDst(j,iHalo,iEndp) - 1) &
+                                        sbuf(packOffsets(iEndp) + dim1*dim2*(sendListDst(j,iHalo,iEndp) - 1) &
                                                         + dim1*(i2-1) + i1) = &
-                                            group % fields(i) % r3arr(i1, i2, sendListSrc(j,iHalo,iEndp))
+                                            r3arr(i1, i2, sendListSrc(j,iHalo,iEndp))
                                     end if
                                 end do
                                 end do
@@ -775,8 +801,8 @@ module mpas_halo
                 bufstart = group % groupSendOffsets(i)
                 bufend = group % groupSendOffsets(i) + group % groupSendCounts(i) - 1
 !TO DO: how do we determine appropriate type here?
-                !$acc host_data use_device(group % sendBuf)
-                call MPI_Isend(group % sendBuf(bufstart:bufend), group % groupSendCounts(i), MPI_REALKIND, &
+                !$acc host_data use_device(sbuf)
+                call MPI_Isend(sbuf(bufstart:bufend), group % groupSendCounts(i), MPI_REALKIND, &
                                group % groupSendNeighbors(i), rank, comm, &
                                group % sendRequests(i), mpi_ierr)
                 !$acc end host_data
@@ -834,14 +860,14 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r1arr)
-                        !$acc loop gang
+                        r1arr => group % fields(i) % r1arr
+                        !$acc parallel default(present)
+                        !$acc loop gang vector collapse(2)
                         do iHalo = 1, nHalos
-                            !$acc loop vector
                             do j = 1, maxNRecvList
                                 if (j <= nRecvLists(iHalo,iEndp)) then
-                                    group % fields(i) % r1arr(recvListDst(j,iHalo,iEndp)) = &
-                                        group % recvBuf(unpackOffsets(iEndp) + recvListSrc(j,iHalo,iEndp))
+                                    r1arr(recvListDst(j,iHalo,iEndp)) = &
+                                        rbuf(unpackOffsets(iEndp) + recvListSrc(j,iHalo,iEndp))
                                 end if
                             end do
                         end do
@@ -854,16 +880,16 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r2arr)
-                        !$acc loop gang
+                        r2arr => group % fields(i) % r2arr
+                        !$acc parallel default(present)
+                        !$acc loop gang collapse(2)
                         do iHalo = 1, nHalos
-                            !$acc loop worker
                             do j = 1, maxNRecvList
                                 !$acc loop vector
                                 do i1 = 1, dim1
                                     if (j <= nRecvLists(iHalo,iEndp)) then
-                                        group % fields(i) % r2arr(i1, recvListDst(j,iHalo,iEndp)) = &
-                                            group % recvBuf(unpackOffsets(iEndp) + dim1 * (recvListSrc(j,iHalo,iEndp) - 1) + i1)
+                                        r2arr(i1, recvListDst(j,iHalo,iEndp)) = &
+                                            rbuf(unpackOffsets(iEndp) + dim1 * (recvListSrc(j,iHalo,iEndp) - 1) + i1)
                                     end if
                                 end do
                             end do
@@ -877,7 +903,8 @@ module mpas_halo
                         !
                         ! Unpack recv buffer from all neighbors for current field
                         !
-                        !$acc parallel default(present) attach(group % fields(i) % r3arr)
+                        r3arr => group % fields(i) % r3arr
+                        !$acc parallel default(present)
                         !$acc loop gang collapse(2)
                         do iHalo = 1, nHalos
                             do j = 1, maxNRecvList
@@ -885,8 +912,8 @@ module mpas_halo
                                 do i2 = 1, dim2
                                 do i1 = 1, dim1
                                     if (j <= nRecvLists(iHalo,iEndp)) then
-                                        group % fields(i) % r3arr(i1, i2, recvListDst(j,iHalo,iEndp)) = &
-                                            group % recvBuf(unpackOffsets(iEndp) + dim1*dim2*(recvListSrc(j,iHalo,iEndp) - 1) &
+                                        r3arr(i1, i2, recvListDst(j,iHalo,iEndp)) = &
+                                            rbuf(unpackOffsets(iEndp) + dim1*dim2*(recvListSrc(j,iHalo,iEndp) - 1) &
                                                             + dim1*(i2-1) + i1)
                                     end if
                                 end do
@@ -918,6 +945,8 @@ module mpas_halo
         ! Wait for all sends to complete before returning
         !
         call MPI_Waitall(group % nGroupSendNeighbors, group % sendRequests, MPI_STATUSES_IGNORE, mpi_ierr)
+
+        end associate
 
     end subroutine mpas_halo_exch_group_full_halo_exch
 
