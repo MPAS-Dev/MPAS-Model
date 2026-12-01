@@ -7280,8 +7280,10 @@ module atm_time_integration
                ke(k,iCell) = ke_fact * ke(k,iCell)
             end do
          end do
+         !$acc end parallel
 
 
+         !$acc parallel default(present)
          !$acc loop gang
          do iCell=cellStart,cellEnd
             r = invAreaCell(iCell)
