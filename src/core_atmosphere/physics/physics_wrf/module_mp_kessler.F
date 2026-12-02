@@ -96,6 +96,8 @@ CONTAINS
 
   microphysics_outer_j_loop: DO j = jts, jte
 
+!$acc parallel loop gang vector default(present) &
+!$acc     private(vt, prodk, vtden, rdzk, rhok, factor, rdzw)
   sedimentation_outer_i_loop: DO i = its,ite
 
 !   vtmax = 0.
@@ -200,6 +202,7 @@ CONTAINS
 ! Evaporation of QR
 !------------------------------------------------------------------------------
 
+!$acc parallel loop gang vector collapse(2) default(present)
      DO k = kts, kte
      DO i = its, ite
        factorn = 1.0 / (1.+c3*dt*amax1(0.,qr(i,k,j))**c4)
