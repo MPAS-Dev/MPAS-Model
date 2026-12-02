@@ -214,6 +214,10 @@ GitHub Actions runs bash with `set -e -o pipefail`:
 - **OpenMPI in containers**: requires `--allow-run-as-root --oversubscribe` (configured in `ci-config.env`).
 - **curl retries**: always use `--retry 5 --retry-delay 5` for large downloads.
 
+## Shared Files and Upstream PRs
+
+Files listed in `.github/shared-paths.list` are shared with MPAS-Dev/MPAS-Model. Change them on a `pr/<topic>` branch based on upstream `develop`, never directly on `master`, then copy them to `master` with `.github/scripts/sync-shared.sh <source-ref>` (stages changes on a new branch, never commits). `sync-shared.sh --check <ref>` reports drift only. After MPAS-Dev merges a PR, sync from `upstream/develop`. `.github/PR_MAP.md` maps upstream PRs to branches here.
+
 ## Cross-Repo Testing
 
 Workflows accept `mpas-repository` and `mpas-ref` inputs for testing upstream MPAS-Dev commits. Each reusable workflow's build job checks out the target repo, then overlays `.github/` from this repo when `mpas-repository` is set. Primary multi-compiler entry point: **`test-cross-repo.yml`**. See `.github/docs/testing-upstream-commits.md`.
