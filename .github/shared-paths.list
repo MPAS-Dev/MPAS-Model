@@ -1,0 +1,14 @@
+# Files shared with MPAS-Dev/MPAS-Model (upstream-owned).
+# Change these on a pr/<topic> branch, never directly on master, then run
+#   .github/scripts/sync-shared.sh <source-ref>
+# Directories sync as a whole (files removed upstream are removed here).
+.github/ISSUE_TEMPLATE.md
+.github/PULL_REQUEST_TEMPLATE.md
+.github/actions/build-mpas/
+.github/actions/resolve-container/
+.github/workflows/_build-compiler.yml
+.github/workflows/build-gcc-mpich.yml
+.github/workflows/build-intel-mpich.yml
+.github/workflows/build-nvhpc-mpich.yml
+# Enable after NCAR-only settings move to ci-config.local.env:
+# .github/ci-config.env
