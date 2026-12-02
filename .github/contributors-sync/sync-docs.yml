@@ -16,7 +16,7 @@ on:
       ci-branch:
         description: 'MPAS-Model-CI branch to sync from'
         required: false
-        default: 'feature-ci-test-cases'
+        default: 'master'
 
 jobs:
   sync:
@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           repository: NCAR/MPAS-Model-CI
-          ref: ${{ inputs.ci-branch || 'feature-ci-test-cases' }}
+          ref: ${{ inputs.ci-branch || 'master' }}
           path: _mpas-model-ci
           sparse-checkout: .github
 
@@ -72,5 +72,5 @@ jobs:
           git commit -m "Sync CI/CD docs from MPAS-Model-CI
 
           Auto-generated from NCAR/MPAS-Model-CI workflow files.
-          Source branch: ${{ inputs.ci-branch || 'feature-ci-test-cases' }}"
+          Source branch: ${{ inputs.ci-branch || 'master' }}"
           git push

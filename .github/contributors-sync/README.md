@@ -62,8 +62,7 @@ updated page.
   as long as the workflow files exist.
 - The cron schedule runs every Monday at 06:00 UTC.
 - Manual triggers via `workflow_dispatch` let you sync on demand.
-- The `ci-branch` input defaults to `feature-ci-test-cases` — change this
-  when the CI work moves to a different branch (e.g., `develop` or `master`).
+- The `ci-branch` input defaults to `master`.
 
 ## Running locally
 

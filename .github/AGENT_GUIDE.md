@@ -18,7 +18,6 @@ This is `NCAR/MPAS-Model-CI`, a fork of `MPAS-Dev/MPAS-Model`. The MPAS source c
 │   └── ect_excluded_vars.txt    # ECT variable exclusion list (PyCECT)
 ├── actions/
 │   ├── build-mpas/              # Compiles MPAS-A for a given compiler
-│   ├── checkout-mpas-source/    # Cross-repo checkout with CI overlay
 │   ├── download-testdata/       # Downloads + caches test case archives
 │   ├── resolve-container/       # Resolves container image from ci-config.env
 │   ├── setup-nsight-systems/    # Install/cache Nsight Systems CLI (nsys) on EL GPU images
@@ -175,9 +174,6 @@ Compiles MPAS-A. Sources `ci-config.env` for make target and workaround flags. I
 ### resolve-container
 Resolves a container image name from `ci-config.env` templates. Accepts `compiler`, `mpi`, and optional `gpu` inputs. Checks for per-compiler overrides before falling back to the default template.
 
-### checkout-mpas-source
-Handles cross-repo checkout: checks out MPAS source, then overlays `.github/` from MPAS-Model-CI if testing an external repo.
-
 ### download-testdata
 Takes `resolution`, looks up `RELEASE_TESTDATA_{RES}` in `ci-config.env`, downloads `{resolution}.tar.gz` from this repo’s GitHub releases (with `actions/cache`), and extracts the archive.
 
@@ -221,7 +217,7 @@ GitHub Actions runs bash with `set -e -o pipefail`:
 
 ## Cross-Repo Testing
 
-Workflows accept `mpas-repository` and `mpas-ref` inputs for testing upstream MPAS-Dev commits. The `checkout-mpas-source` action handles the two-step checkout and CI overlay. Primary multi-compiler entry point: **`test-cross-repo.yml`**. See `.github/docs/testing-upstream-commits.md`.
+Workflows accept `mpas-repository` and `mpas-ref` inputs for testing upstream MPAS-Dev commits. Each reusable workflow's build job checks out the target repo, then overlays `.github/` from this repo when `mpas-repository` is set. Primary multi-compiler entry point: **`test-cross-repo.yml`**. See `.github/docs/testing-upstream-commits.md`.
 
 ## Security
 
