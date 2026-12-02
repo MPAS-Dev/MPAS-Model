@@ -9,9 +9,9 @@ permissions:
 on:
   workflow_dispatch:
   push:
-    branches: [master, develop, 'hackathon-*', 'PRtest-*', 'hotfix-*', 'hotfix/**']
+    branches: [master, develop, 'PRtest-*', 'hotfix-*', 'hotfix/**']
   pull_request:
-    branches: [master, develop, 'hackathon-*', 'PRtest-*', 'hotfix-*', 'hotfix/**']
+    branches: [master, develop, 'PRtest-*', 'hotfix-*', 'hotfix/**']
 
 jobs:
   config:

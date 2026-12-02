@@ -6,7 +6,7 @@ name: "BFB: Decomposition (1 vs 4 ranks)"
 on:
   workflow_dispatch:
   push:
-    branches: [hackathon, 'hackathon/**', 'hackathon-*', 'PRtest-*', 'hotfix-*', 'hotfix/**']
+    branches: ['PRtest-*', 'hotfix-*', 'hotfix/**']
   pull_request:
     branches: [master, develop, 'hotfix-*', 'hotfix/**']
 
