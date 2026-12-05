@@ -314,11 +314,15 @@
 
  call mpas_pool_get_array(state,'scalars',scalars,time_lev)
  qv => scalars(index_qv,:,:)
- qc => scalars(index_qc,:,:)
- qr => scalars(index_qr,:,:)
- qi => scalars(index_qi,:,:)
- qs => scalars(index_qs,:,:)
- qg => scalars(index_qg,:,:)
+
+!the index of a moist species that is not active in this configuration (for instance, qr, qs, and qg with
+!config_microp_scheme = 'off') is -1; such a species is set to zero:
+ nullify(qc,qr,qi,qs,qg)
+ if(index_qc > 0) qc => scalars(index_qc,:,:)
+ if(index_qr > 0) qr => scalars(index_qr,:,:)
+ if(index_qi > 0) qi => scalars(index_qi,:,:)
+ if(index_qs > 0) qs => scalars(index_qs,:,:)
+ if(index_qg > 0) qg => scalars(index_qg,:,:)
 
  call mpas_pool_get_array(diag_physics,'plrad',plrad)
 
@@ -328,11 +332,16 @@
 
     !water vapor and moist arrays:
     qv_p(i,k,j) = max(0.,qv(k,i))
-    qc_p(i,k,j) = max(0.,qc(k,i))
-    qr_p(i,k,j) = max(0.,qr(k,i))
-    qi_p(i,k,j) = max(0.,qi(k,i))
-    qs_p(i,k,j) = max(0.,qs(k,i))
-    qg_p(i,k,j) = max(0.,qg(k,i))
+    qc_p(i,k,j) = 0._RKIND
+    qr_p(i,k,j) = 0._RKIND
+    qi_p(i,k,j) = 0._RKIND
+    qs_p(i,k,j) = 0._RKIND
+    qg_p(i,k,j) = 0._RKIND
+    if(associated(qc)) qc_p(i,k,j) = max(0.,qc(k,i))
+    if(associated(qr)) qr_p(i,k,j) = max(0.,qr(k,i))
+    if(associated(qi)) qi_p(i,k,j) = max(0.,qi(k,i))
+    if(associated(qs)) qs_p(i,k,j) = max(0.,qs(k,i))
+    if(associated(qg)) qg_p(i,k,j) = max(0.,qg(k,i))
 
     !arrays located at theta points:
     u_p(i,k,j) = u(k,i)
