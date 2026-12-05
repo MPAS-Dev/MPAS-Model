@@ -132,7 +132,7 @@
  if(f_qs) then
     do k = kts,kte
        do i = its,ite
-          sqs(i,k) = qs(i,k)/(1.+qs(i,k))
+          sqs(i,k) = qs(i,k)/(1.+qv(i,k))
        enddo
     enddo
  endif
