@@ -1194,7 +1194,7 @@
                    its = its , ite = ite , jts = jts , jte = jte , kts = kts , kte = kte   &
                        )
 
-       if(config_frac_seaice) then
+       if(config_frac_seaice) then !force water call; xice will default to zero if not passed in.
           call mynnsfc_driver( &
                       p3d      = pres_hyd_p , th3d      = th_p     , t3d      = t_p         , &
                       u3d      = u_p        , v3d       = v_p      , qv3d     = qv_p        , &
@@ -1214,7 +1214,7 @@
                       isfflx   = isfflx     , dx        = dx_p     ,                          &
                       ustm     = ustm_sea   , ck        = ck_sea   , cka      = cka_sea     , &
                       cd       = cd_sea     , cda       = cda_sea  , ch       = ch_sea      , &
-                      xice     = xice_p     , xice_threshold       = xice_threshold         , & 
+                      xice_threshold        = xice_threshold       ,                          & 
                       spp_pbl               = spp_pbl                                       , &
                       sf_mynn_sfcflux_land  = sf_mynn_sfcflux_land                          , &
                       sf_mynn_sfcflux_water = sf_mynn_sfcflux_water     	            , &
