@@ -2505,9 +2505,9 @@
                      description="=1:option to add the MYNN TKE budget terms to output"
                      possible_values="0,1"/>
 
-                <nml_option name="config_mynn_closure" type="real" default_value="2.6" in_defaults="false"
+                <nml_option name="config_mynn_closure" type="real" default_value="-1.0" in_defaults="false"
                      units="-"
-                     description="closure level for the MYNN-EDMF scheme"
+                     description="closure level for the MYNN PBL scheme (default: 2.5 for bl_mynn, 2.6 for bl_mynnedmf)"
                      possible_values="2.5,2.6,2.7,3.0"/>
 
                 <nml_option name="config_mynn_cloudpdf" type="integer" default_value="2" in_defaults="false"
@@ -2515,9 +2515,9 @@
                      description="switch to different cloud PDFs to represent subgrid clouds in the MYNN PBL scheme"
                      possible_values="`0: Someria-Deardorff',`1: Someria-Deardorf 1st order',`2: Modified Chab-Bechtold'"/>
 
-                <nml_option name="config_mynn_mixlength" type="integer" default_value="1" in_defaults="false"
+                <nml_option name="config_mynn_mixlength" type="integer" default_value="-1" in_defaults="false"
                      units="-"
-                     description="mixing length option in the MYNN-EDMF scheme"
+                     description="mixing length option in the MYNN PBL scheme (default: 2 for bl_mynn, 1 for bl_mynnedmf)"
                      possible_values="`0: orig',`1: operational',`2: research'"/>
 
                 <nml_option name="config_mynn_stfunc" type="integer" default_value="1" in_defaults="false"
@@ -2549,9 +2549,9 @@
                      description="=1:activate the EDMF downdraft option in the MYNN PBL scheme (=0 otherwise)"
                      possible_values="0,1"/>
 
-                <nml_option name="config_mynn_edmf_mom" type="integer" default_value="1" in_defaults="false"
+                <nml_option name="config_mynn_edmf_mom" type="integer" default_value="-1" in_defaults="false"
                      units="-"
-                     description="=1:activate momentum transport with the EDMF option of the MYNN PBL scheme(=0 otherwise)"
+                     description="=1:activate momentum transport with the EDMF option of the MYNN PBL scheme(=0 otherwise; default: 0 for bl_mynn, 1 for bl_mynnedmf)"
                      possible_values="0,1"/>
 
                 <nml_option name="config_mynn_edmf_tke" type="integer" default_value="0" in_defaults="false"
@@ -2569,9 +2569,9 @@
                      description="=control the allocation/output of variables used in the MF component of the MYNN-EDMF scheme"
                      possible_values="0:do not allocate/output,1:updrafts,2:downdrafts"/>
 
-                <nml_option name="config_mynn_mixscalars" type="integer" default_value="0" in_defaults="false"
+                <nml_option name="config_mynn_mixscalars" type="integer" default_value="-1" in_defaults="false"
                      units="-"
-                     description="=1:activate mixing of scalars in the MYNN PBL scheme (=0 otherwise)"
+                     description="=1:activate mixing of scalars in the MYNN PBL scheme (=0 otherwise; default: 1 for bl_mynn, 0 for bl_mynnedmf)"
                      possible_values="0,1"/>
 
                 <nml_option name="config_mynn_mixaerosols" type="integer" default_value="1" in_defaults="false"
