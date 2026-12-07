@@ -475,6 +475,8 @@
                 <package name="bl_mynn_in" description="parameterization of MYNN Planetary Boundary Layer."/>
                 <package name="bl_mynnedmf_in" description="parameterization of MYNN-EDMF Planetary Boundary Layer."/>
                 <package name="bl_mynnedmf_tkebudget_in" description="TKE budget variables for output in MYNN-EDMF."/>
+                <package name="bl_mynn_qke_in" description="MYNN TKE not advected (array qke)."/>
+                <package name="bl_mynn_tkeadvect_in" description="MYNN TKE advected (scalar qke_adv)."/>
                 <package name="bl_mynn_diags2d_in" description="additional 2D diagnostic variables output in MYNN-EDMF."/>
                 <package name="bl_mynn_diags2dextra_in" description="research mode 2D diagnostic variables output in MYNN-EDMF."/>
                 <package name="bl_mynn_diags3d_in" description="additional 3D diagnostic variables output in MYNN-EDMF."/>
@@ -734,7 +736,6 @@
             <var name="sh3d"/>
             <var name="sm3d"/>
             <var name="qke"/>
-            <var name="qke_adv"/>
             <var name="cov"/>
             <var name="qsq"/>
             <var name="tsq"/>
@@ -1304,7 +1305,6 @@
 			<var name="sh3d"/>
 			<var name="sm3d"/>
 			<var name="qke"/>
-			<var name="qke_adv"/>
 			<var name="cov"/>
 			<var name="qsq"/>
 			<var name="tsq"/>
@@ -1786,6 +1786,10 @@
                         <var name="tke" array_group="turbulence" units="m^2 s^{-2}"
                              description="Turbulent kinetic energy for the prognostic tke LES scheme"
                              packages="les"/>
+
+                        <var name="qke_adv" array_group="turbulence" units="m^{2} s^{-2}"
+                             description="twice turbulent kinetic energy, advected"
+                             packages="bl_mynn_tkeadvect_in"/>
                 </var_array>
 #endif
 
@@ -2153,6 +2157,10 @@
                         <var name="tend_tke" name_in_code="tke" array_group="turbulence" units="kg m^{-3} m^2 s^{-2} s^{-1}" 
                              description="Tendency of tke multiplied by dry air density divided by d(zeta)/dz"
                              packages="les"/>
+
+                        <var name="tend_qke_adv" name_in_code="qke_adv" array_group="turbulence" units="kg m^{-3} m^2 s^{-2} s^{-1}"
+                             description="Tendency of qke_adv multiplied by dry air density divided by d(zeta)/dz"
+                             packages="bl_mynn_tkeadvect_in"/>
                 </var_array>
 #endif
         </var_struct>
@@ -2236,6 +2244,11 @@
                              units="m^2 s^{-3}"
                              description="Lateral boundary tendency of TKE"
                              packages="les"/>
+
+                        <var name="lbc_qke_adv" name_in_code="qke_adv" array_group="turbulence"
+                             units="m^{2} s^{-3}"
+                             description="Lateral boundary tendency of qke_adv"
+                             packages="bl_mynn_tkeadvect_in"/>
                 </var_array>
         </var_struct>
 
@@ -2484,7 +2497,7 @@
 
                 <nml_option name="config_mynn_tkeadvect" type="logical" default_value="false" in_defaults="false"
                      units="-"
-                     description="= true:do MYNN TKE advection"
+                     description="= true: advect the MYNN TKE (scalar qke_adv). Keep the same value when restarting."
                      possible_values=".true. or .false."/>
 
                 <nml_option name="config_mynn_tkebudget" type="integer" default_value="0" in_defaults="false"
@@ -2881,11 +2894,7 @@
 
                 <var name="qke" type="real" dimensions="nVertLevels nCells Time" units="m^{2} s^{-2}"
                      description="twice turbulent kinetic energy"
-                     packages="bl_mynn_in;bl_mynnedmf_in"/>
-
-                <var name="qke_adv" type="real" dimensions="nVertLevels nCells Time" units="m^{2} s^{-2}"
-                     description="twice turbulent kinetic energy"
-                     packages="bl_mynn_in;bl_mynnedmf_in"/>
+                     packages="bl_mynn_qke_in"/>
 
                 <var name="qsq" type="real" dimensions="nVertLevels nCells Time" units="{kg kg^{-1}}^2"
                      description="liquid water variance"
