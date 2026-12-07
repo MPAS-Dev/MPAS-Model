@@ -291,7 +291,10 @@
     if(config_pbl_scheme == 'bl_mynn') then
        config_sfclayer_scheme = 'sf_mynn'
     elseif(config_pbl_scheme == 'bl_mynnedmf') then
-       config_sfclayer_scheme = 'sf_mynnsfclay'
+       if(config_sfclayer_scheme /= 'sf_mynnsfclay') then
+          call mpas_log_write('sf_mynnsfclay is recommended with bl_mynnedmf; '// &
+               'testing with other combinations is limited.', messageType=MPAS_LOG_WARN)
+       endif
     elseif(config_pbl_scheme == 'bl_ysu') then
        if(config_sfclayer_scheme /= 'sf_monin_obukhov' .and. &
           config_sfclayer_scheme /= 'sf_monin_obukhov_rev') then
