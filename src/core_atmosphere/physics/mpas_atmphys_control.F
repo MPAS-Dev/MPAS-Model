@@ -96,6 +96,8 @@
  type(mpas_pool_type),intent(in):: configs
 
 !local pointers:
+ integer,pointer:: config_mynn_mixlength,config_mynn_edmf_mom,config_mynn_mixscalars
+ real(kind=RKIND),pointer:: config_mynn_closure
  character(len=StrKIND),pointer:: config_physics_suite,     &
                                   config_microp_scheme,     &
                                   config_convection_scheme, &
@@ -305,6 +307,23 @@
     endif
  endif
 
+!MYNN options left at -1 in the namelist take the default of the selected MYNN PBL scheme:
+ call mpas_pool_get_config(configs,'config_mynn_closure'   ,config_mynn_closure   )
+ call mpas_pool_get_config(configs,'config_mynn_mixlength' ,config_mynn_mixlength )
+ call mpas_pool_get_config(configs,'config_mynn_edmf_mom'  ,config_mynn_edmf_mom  )
+ call mpas_pool_get_config(configs,'config_mynn_mixscalars',config_mynn_mixscalars)
+ if(config_pbl_scheme == 'bl_mynnedmf') then
+    if(config_mynn_closure    < 0._RKIND) config_mynn_closure    = 2.6_RKIND
+    if(config_mynn_mixlength  < 0) config_mynn_mixlength  = 1
+    if(config_mynn_edmf_mom   < 0) config_mynn_edmf_mom   = 1
+    if(config_mynn_mixscalars < 0) config_mynn_mixscalars = 0
+ elseif(config_pbl_scheme == 'bl_mynn') then
+    if(config_mynn_closure    < 0._RKIND) config_mynn_closure    = 2.5_RKIND
+    if(config_mynn_mixlength  < 0) config_mynn_mixlength  = 2
+    if(config_mynn_edmf_mom   < 0) config_mynn_edmf_mom   = 0
+    if(config_mynn_mixscalars < 0) config_mynn_mixscalars = 1
+ endif
+
 !land-surface scheme: note that config_sfclayer_scheme must be defined for the land-surface
 !scheme to be called:
  if(config_lsm_scheme .ne. 'off' .and. config_sfclayer_scheme .eq. 'off') then
@@ -344,6 +363,14 @@
  call mpas_log_write('    config_sfclayer_scheme     = '//trim(config_sfclayer_scheme))
  call mpas_log_write('    config_lsm_scheme          = '//trim(config_lsm_scheme))
  call mpas_log_write('')
+
+ if(config_pbl_scheme == 'bl_mynn' .or. config_pbl_scheme == 'bl_mynnedmf') then
+    call mpas_log_write('    config_mynn_closure        = $r', realArgs=(/config_mynn_closure/))
+    call mpas_log_write('    config_mynn_mixlength      = $i', intArgs=(/config_mynn_mixlength/))
+    call mpas_log_write('    config_mynn_edmf_mom       = $i', intArgs=(/config_mynn_edmf_mom/))
+    call mpas_log_write('    config_mynn_mixscalars     = $i', intArgs=(/config_mynn_mixscalars/))
+    call mpas_log_write('')
+ endif
 
  end subroutine physics_namelist_check
 

@@ -935,6 +935,7 @@
 
 !local variables:
  integer:: initflag
+ integer:: itimestep_mynnsfclay
  real(kind=RKIND):: dx
 
 !CCPP-compliant flags:
@@ -963,6 +964,10 @@
 
  initflag = 1
  if(config_do_restart .or. config_do_DAcycling .or. itimestep > 1) initflag = 0
+
+!mynnsfclay needs to solve z/L for a restart run:
+ itimestep_mynnsfclay = itimestep
+ if(config_do_restart .and. itimestep == 1) itimestep_mynnsfclay = 2
 
  sfclayer_select: select case (trim(sfclayer_scheme))
 
@@ -1185,7 +1190,7 @@
                    sf_mynn_sfcflux_land  = sf_mynn_sfcflux_land                          , &
                    sf_mynn_sfcflux_water = sf_mynn_sfcflux_water                         , &
                    flagc_lsm             = lsm_scheme                                    , &
-                   itimestep= itimestep  , initflag  = initflag                          , &
+                   itimestep= itimestep_mynnsfclay  , initflag  = initflag               , &
                    restart  = config_do_restart                                          , &
                    cycling  = config_do_DAcycling                                        , &
                    errmsg   = errmsg     , errflg    = errflg                            , &
@@ -1217,9 +1222,9 @@
                       xice_threshold        = xice_threshold       ,                          & 
                       spp_pbl               = spp_pbl                                       , &
                       sf_mynn_sfcflux_land  = sf_mynn_sfcflux_land                          , &
-                      sf_mynn_sfcflux_water = sf_mynn_sfcflux_water     	            , &
-                      flagc_lsm    	    = lsm_scheme 	      	      	            , &
-                      itimestep= itimestep  , initflag  = initflag                          , &
+                      sf_mynn_sfcflux_water = sf_mynn_sfcflux_water                         , &
+                      flagc_lsm             = lsm_scheme                                    , &
+                      itimestep= itimestep_mynnsfclay  , initflag  = initflag               , &
                       restart  = config_do_restart                                          , &
                       cycling  = config_do_DAcycling                                        , &
                       errmsg   = errmsg     , errflg    = errflg                            , &
