@@ -364,7 +364,8 @@
        if(allocated(uoce_p) ) deallocate(uoce_p )
        if(allocated(voce_p) ) deallocate(voce_p )
        if(config_frac_seaice) then
-          if(allocated(ch_sea)) deallocate(ch_sea)
+          if(allocated(ch_sea) ) deallocate(ch_sea )
+          if(allocated(cqs_sea)) deallocate(cqs_sea)
        endif
        
     case default
