@@ -1162,7 +1162,7 @@
 
     case("sf_mynnsfclay")
        call mpas_timer_start('sf_mynnsfclay')
-       call mpas_log_write('--- enter subroutine mynnsfc_driver:')
+!      call mpas_log_write('--- enter subroutine mynnsfc_driver:')
        call mpas_pool_get_config(configs,'config_mynn_sfcflux_land' ,sf_mynn_sfcflux_land )
        call mpas_pool_get_config(configs,'config_mynn_sfcflux_water',sf_mynn_sfcflux_water)
        call mpas_pool_get_config(configs,'config_lsm_scheme'        ,lsm_scheme           )
