@@ -293,6 +293,9 @@ use_suite_sfclayer = (trim(config_sfclayer_scheme) == 'suite')
     if(config_pbl_scheme == 'bl_mynn') then
        config_sfclayer_scheme = 'sf_mynn'
     elseif(config_pbl_scheme == 'bl_mynnedmf') then
+       if(use_suite_sfclayer) then
+          config_sfclayer_scheme = 'sf_mynnsfclay'
+       endif
        if(config_sfclayer_scheme /= 'sf_mynnsfclay') then
           call mpas_log_write('sf_mynnsfclay is recommended with bl_mynnedmf; '// &
                'testing with other combinations is limited.', messageType=MPAS_LOG_WARN)
