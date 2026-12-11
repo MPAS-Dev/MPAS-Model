@@ -139,6 +139,7 @@
 
  radiation_lw_select: select case (trim(radt_lw_scheme))
     case("rrtmg_lw")
+       if(.not.allocated(xlat_p)       ) allocate(xlat_p(ims:ime,jms:jme)                  )
 
        if(.not.allocated(recloud_p)    ) allocate(recloud_p(ims:ime,kms:kme,jms:jme)       )
        if(.not.allocated(reice_p)      ) allocate(reice_p(ims:ime,kms:kme,jms:jme)         )
@@ -242,6 +243,8 @@
 
  radiation_lw_select: select case (trim(radt_lw_scheme))
     case("rrtmg_lw")
+       if(allocated(xlat_p)       ) deallocate(xlat_p       )
+
        if(allocated(recloud_p)    ) deallocate(recloud_p    )
        if(allocated(reice_p)      ) deallocate(reice_p      )
        if(allocated(resnow_p)     ) deallocate(resnow_p     )
@@ -412,6 +415,12 @@
 
  radiation_lw_select: select case (trim(radt_lw_scheme))
     case("rrtmg_lw")
+       do j = jts,jte
+       do i = its,ite
+          xlat_p(i,j) = latCell(i) / degrad
+       enddo
+       enddo
+
        microp_select: select case(microp_scheme)
           case("mp_thompson","mp_thompson_aerosols","mp_wsm6")
              if(config_microp_re) then
