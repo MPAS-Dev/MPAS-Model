@@ -2040,11 +2040,13 @@ module atm_time_integration
 #endif
 
       call mpas_pool_get_array(tend_physics, 'tend_rtheta_physics', tend_rtheta_physics)
-      tend_rtheta_physics(:,nCells+1) = 0.0_RKIND
       call mpas_pool_get_array(tend_physics, 'tend_rho_physics', tend_rho_physics)
-      tend_rho_physics(:,nCells+1) = 0.0_RKIND
       call mpas_pool_get_array(tend_physics, 'tend_ru_physics', tend_ru_physics)
+      !$acc kernels default(present)
+      tend_rtheta_physics(:,nCells+1) = 0.0_RKIND
+      tend_rho_physics(:,nCells+1) = 0.0_RKIND
       tend_ru_physics(:,nEdges+1) = 0.0_RKIND
+      !$acc end kernels
 
       !
       ! Initialize RK weights
@@ -2139,7 +2141,6 @@ module atm_time_integration
       call mpas_timer_stop('atm_compute_moist_coefficients')
 
 #ifdef DO_PHYSICS
-      call pre_physics_get_tend(block % configs, state, diag, tend)
       call mpas_timer_start('physics_get_tend')
       rk_step = 1
       dynamics_substep = 1
@@ -2148,7 +2149,6 @@ module atm_time_integration
                              tend_ru_physics, tend_rtheta_physics, tend_rho_physics, &
                              exchange_halo_group )
       call mpas_timer_stop('physics_get_tend')
-      call post_physics_get_tend(block % configs, state, diag, tend)
 #else
 #ifndef MPAS_CAM_DYCORE
       !
@@ -2166,11 +2166,8 @@ module atm_time_integration
       ! IAU - Incremental Analysis Update
       !
       if (trim(config_IAU_option) /= 'off') then
-         call pre_add_tend_anal_incr(block % configs, block % structs)
          call atm_add_tend_anal_incr(block % configs, block % structs, itimestep, dt, &
                                      tend_ru_physics, tend_rtheta_physics, tend_rho_physics)
-         call post_add_tend_anal_incr(block % configs, block % structs, tend_ru_physics, &
-                                      tend_rtheta_physics, tend_rho_physics)
       end if
 
 
@@ -2757,34 +2754,31 @@ module atm_time_integration
       !
 
 #ifdef DO_PHYSICS
-      MPAS_ACC_TIMER_START('atm_srk3: physics ACC_data_xfer')
       call mpas_pool_get_array(state, 'scalars', scalars_1, 1)
-      !$acc update self(scalars_1)
       call mpas_pool_get_array(state, 'scalars', scalars_2, 2)
-      !$acc update self(scalars_2)
-      MPAS_ACC_TIMER_STOP('atm_srk3: physics ACC_data_xfer')
 
       if(config_convection_scheme == 'cu_grell_freitas' .or. &
          config_convection_scheme == 'cu_ntiedtke') then
 
-         MPAS_ACC_TIMER_START('atm_srk3: physics ACC_data_xfer')
          call mpas_pool_get_array(tend_physics, 'rqvdynten', rqvdynten)
          call mpas_pool_get_array(state, 'theta_m', theta_m, 2)
-         !$acc update self(theta_m)
 
          call mpas_pool_get_array(tend_physics, 'rthdynten', rthdynten)
-         !$acc update self(rthdynten)
-         MPAS_ACC_TIMER_STOP('atm_srk3: physics ACC_data_xfer')
 
          !NOTE: The calculation of the tendency due to horizontal and vertical advection for the water vapor mixing ratio
          !requires that the subroutine atm_advance_scalars_mono was called on the third Runge Kutta step, so that a halo
          !update for the scalars at time_levs(1) is applied. A halo update for the scalars at time_levs(2) is done above. 
          if (config_monotonic) then
+            !$acc kernels default(present)
             rqvdynten(:,:) = ( scalars_2(index_qv,:,:) - scalars_1(index_qv,:,:) ) / dt
+            !$acc end kernels
          else
+            !$acc kernels default(present)
             rqvdynten(:,:) = 0._RKIND
+            !$acc end kernels
          end if
 
+         !$acc parallel loop gang vector collapse(2) default(present)
          do k = 1, nVertLevels
             do iCell = 1, nCellsSolve
                fac_m = 1._RKIND/(1._RKIND + rv/rgas*scalars_2(index_qv,k,iCell))
@@ -2796,15 +2790,13 @@ module atm_time_integration
       end if
 
       !simply set to zero negative mixing ratios of different water species (for now):
+      !$acc kernels default(present)
       where ( scalars_2(:,:,:) < 0.0)  &
          scalars_2(:,:,:) = 0.0
+      !$acc end kernels
 
-      MPAS_ACC_TIMER_START('atm_srk3: physics ACC_data_xfer')
-      !$acc update device(scalars_2, rthdynten)
-      MPAS_ACC_TIMER_STOP('atm_srk3: physics ACC_data_xfer')
       !call microphysics schemes:
       if (trim(config_microp_scheme) /= 'off')  then
-        call pre_microphysics( block % configs, state, diag, 2)
         call mpas_timer_start('microphysics')
 !$OMP PARALLEL DO
         do thread=1,nThreads
@@ -2813,7 +2805,6 @@ module atm_time_integration
         end do
 !$OMP END PARALLEL DO
         call mpas_timer_stop('microphysics')
-        call post_microphysics( block % configs, state, diag, tend, 2)
       end if
 
       !
@@ -3008,7 +2999,9 @@ module atm_time_integration
 
       if (config_split_dynamics_transport) then
          allocate(rho_zz_int(nVertLevels,nCells+1))
+         !$acc kernels default(present)
          rho_zz_int(:,nCells+1) = 0.0_RKIND
+         !$acc end kernels
       else
          allocate(rho_zz_int(1,1))
       end if
@@ -3135,7 +3128,7 @@ module atm_time_integration
       call mpas_pool_get_array(state, 'scalars', scalars_2, 2)
 
 
-      !$acc kernels
+      !$acc kernels default(present)
       theta_m_2(:,cellEnd+1) = 0.0_RKIND
       !$acc end kernels
 
@@ -4756,7 +4749,7 @@ module atm_time_integration
       weight_time_old = 1. - weight_time_new
 
 
-      !$acc parallel async
+      !$acc parallel default(present) async
       !$acc loop gang worker private(scalar_weight2, ica)
       do iEdge=edgeStart,edgeEnd
 
@@ -4853,7 +4846,7 @@ module atm_time_integration
       !$acc enter data create(scalar_tend_column)
       MPAS_ACC_TIMER_STOP('atm_advance_scalars [ACC_data_xfer]')
 
-      !$acc parallel wait
+      !$acc parallel default(present) wait
       !$acc loop gang worker private(scalar_tend_column, wdtn)
       do iCell=cellSolveStart,cellSolveEnd
 
@@ -5192,7 +5185,7 @@ module atm_time_integration
       !  The transport will maintain this positive definite solution and optionally, shape preservation (monotonicity).
 
 
-      !$acc parallel
+      !$acc parallel default(present)
 
       !$acc loop gang worker
       do iCell=cellSolveStart,cellSolveEnd
@@ -5236,7 +5229,7 @@ module atm_time_integration
             call mpas_log_write('Error: rho_zz_int not supplied to atm_advance_scalars_mono_work( ) when advance_density=.true.', messageType=MPAS_LOG_CRIT)
          end if
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !  begin with update of density
 
@@ -5280,7 +5273,7 @@ module atm_time_integration
 
       do iScalar = 1, num_scalars
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !$acc loop gang worker
          do iCell=cellStart,cellEnd
@@ -5329,7 +5322,7 @@ module atm_time_integration
          call mpas_log_write(' scmin, scmin new in ', realArgs=(/scmin,scmax/))
 #endif
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !
          !  vertical flux divergence, and min and max bounds for flux limiter
@@ -5408,7 +5401,7 @@ module atm_time_integration
 
 !$OMP BARRIER
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !
          !  horizontal flux divergence
@@ -5477,7 +5470,7 @@ module atm_time_integration
 
 !$OMP BARRIER
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !
          !  vertical flux divergence for upwind update, we will put upwind update into scalar_new, and put factor of dt in fluxes
@@ -5549,7 +5542,7 @@ module atm_time_integration
 
 !$OMP BARRIER
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !$acc loop gang worker
          do iCell=cellSolveStart,cellSolveEnd
@@ -5632,7 +5625,7 @@ module atm_time_integration
          !$acc update device(scale_arr) if (.not. config_gpu_aware_mpi)
          MPAS_ACC_TIMER_STOP('atm_advance_scalars_mono [ACC_data_xfer]')
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !$acc loop gang worker
          do iEdge=edgeStart,edgeEnd
@@ -5689,7 +5682,7 @@ module atm_time_integration
 
 !$OMP BARRIER
 
-         !$acc parallel
+         !$acc parallel default(present)
  
          !$acc loop gang worker
          do iCell=cellSolveStart,cellSolveEnd
@@ -5761,7 +5754,7 @@ module atm_time_integration
          ! hence the enforcement of PD in the copy back to the model state.
 !$OMP BARRIER
 
-         !$acc parallel
+         !$acc parallel default(present)
 
          !$acc loop gang worker
          do iCell=cellStart,cellEnd
@@ -7723,7 +7716,7 @@ module atm_time_integration
 
       ! Interim fix for the atm_compute_dyn_tend_work subroutine accessing uninitialized values
       ! in garbage cells of theta_m
-      !$acc kernels
+      !$acc kernels default(present)
       theta_m_1(:,cellEnd+1) = 0.0_RKIND
       !$acc end kernels
 
