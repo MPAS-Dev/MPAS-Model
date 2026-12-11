@@ -96,6 +96,8 @@
  type(mpas_pool_type),intent(in):: configs
 
 !local pointers:
+ integer,pointer:: config_mynn_mixlength,config_mynn_edmf_mom,config_mynn_mixscalars
+ real(kind=RKIND),pointer:: config_mynn_closure
  character(len=StrKIND),pointer:: config_physics_suite,     &
                                   config_microp_scheme,     &
                                   config_convection_scheme, &
@@ -106,7 +108,7 @@
                                   config_radt_lw_scheme,    &
                                   config_radt_sw_scheme,    &
                                   config_sfclayer_scheme
-
+logical :: use_suite_sfclayer
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
 !call mpas_log_write('--- enter subroutine physics_namelist_check:')
@@ -121,7 +123,7 @@
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
  call mpas_pool_get_config(configs,'config_sfclayer_scheme'  ,config_sfclayer_scheme  )
-
+use_suite_sfclayer = (trim(config_sfclayer_scheme) == 'suite')
  call mpas_log_write('')
  call mpas_log_write('----- Setting up physics suite '''//trim(config_physics_suite)//''' -----')
 
@@ -199,8 +201,9 @@
  endif
 
 !pbl scheme:
- if(.not. (config_pbl_scheme .eq. 'off'     .or. &
-           config_pbl_scheme .eq. 'bl_mynn' .or. &
+ if(.not. (config_pbl_scheme .eq. 'off'         .or. &
+           config_pbl_scheme .eq. 'bl_mynn'     .or. &
+           config_pbl_scheme .eq. 'bl_mynnedmf' .or. &
            config_pbl_scheme .eq. 'bl_ysu')) then
 
     write(mpas_err_message,'(A,A20)') 'illegal value for pbl_scheme: ', &
@@ -243,10 +246,11 @@
  endif
 
 !cloud fraction for radiation schemes:
- if(.not. (config_radt_cld_scheme .eq. 'off'           .or. &
-           config_radt_cld_scheme .eq. 'cld_incidence' .or. &
-           config_radt_cld_scheme .eq. 'cld_fraction'  .or. &
-           config_radt_cld_scheme .eq. 'cld_fraction_thompson')) then
+ if(.not. (config_radt_cld_scheme .eq. 'off'                   .or. &
+           config_radt_cld_scheme .eq. 'cld_incidence'         .or. &
+           config_radt_cld_scheme .eq. 'cld_fraction'          .or. &
+           config_radt_cld_scheme .eq. 'cld_fraction_thompson' .or. &
+           config_radt_cld_scheme .eq. 'cld_fraction_mynn')) then
 
     write(mpas_err_message,'(A,A20)') 'illegal value for calculation of cloud fraction: ', &
           trim(config_radt_cld_scheme)
@@ -266,10 +270,19 @@
     config_radt_cld_scheme = "cld_incidence"
 
  endif
+ if(.not. (config_pbl_scheme .eq. 'bl_mynn'     .or.   &
+           config_pbl_scheme .eq. 'bl_mynnedmf') .and. &
+          (config_radt_cld_scheme .eq. 'cld_fraction_mynn')) then
+          write(mpas_err_message,'(A,A20)') 'illegal cloud fraction option for pbl_scheme: ', &
+                trim(config_pbl_scheme)
+          call physics_error_fatal(mpas_err_message)
 
+ endif
+      
 !surface-layer scheme:
  if(.not. (config_sfclayer_scheme .eq. 'off'              .or. &
            config_sfclayer_scheme .eq. 'sf_mynn'          .or. &
+           config_sfclayer_scheme .eq. 'sf_mynnsfclay'    .or. &
            config_sfclayer_scheme .eq. 'sf_monin_obukhov' .or. &
            config_sfclayer_scheme .eq. 'sf_monin_obukhov_rev')) then
  
@@ -279,6 +292,14 @@
  else
     if(config_pbl_scheme == 'bl_mynn') then
        config_sfclayer_scheme = 'sf_mynn'
+    elseif(config_pbl_scheme == 'bl_mynnedmf') then
+       if(use_suite_sfclayer) then
+          config_sfclayer_scheme = 'sf_mynnsfclay'
+       endif
+       if(config_sfclayer_scheme /= 'sf_mynnsfclay') then
+          call mpas_log_write('sf_mynnsfclay is recommended with bl_mynnedmf; '// &
+               'testing with other combinations is limited.', messageType=MPAS_LOG_WARN)
+       endif
     elseif(config_pbl_scheme == 'bl_ysu') then
        if(config_sfclayer_scheme /= 'sf_monin_obukhov' .and. &
           config_sfclayer_scheme /= 'sf_monin_obukhov_rev') then
@@ -287,6 +308,23 @@
           call physics_error_fatal(mpas_err_message)
        endif
     endif
+ endif
+
+!MYNN options left at -1 in the namelist take the default of the selected MYNN PBL scheme:
+ call mpas_pool_get_config(configs,'config_mynn_closure'   ,config_mynn_closure   )
+ call mpas_pool_get_config(configs,'config_mynn_mixlength' ,config_mynn_mixlength )
+ call mpas_pool_get_config(configs,'config_mynn_edmf_mom'  ,config_mynn_edmf_mom  )
+ call mpas_pool_get_config(configs,'config_mynn_mixscalars',config_mynn_mixscalars)
+ if(config_pbl_scheme == 'bl_mynnedmf') then
+    if(config_mynn_closure    < 0._RKIND) config_mynn_closure    = 2.6_RKIND
+    if(config_mynn_mixlength  < 0) config_mynn_mixlength  = 1
+    if(config_mynn_edmf_mom   < 0) config_mynn_edmf_mom   = 1
+    if(config_mynn_mixscalars < 0) config_mynn_mixscalars = 0
+ elseif(config_pbl_scheme == 'bl_mynn') then
+    if(config_mynn_closure    < 0._RKIND) config_mynn_closure    = 2.5_RKIND
+    if(config_mynn_mixlength  < 0) config_mynn_mixlength  = 2
+    if(config_mynn_edmf_mom   < 0) config_mynn_edmf_mom   = 0
+    if(config_mynn_mixscalars < 0) config_mynn_mixscalars = 1
  endif
 
 !land-surface scheme: note that config_sfclayer_scheme must be defined for the land-surface
@@ -328,6 +366,14 @@
  call mpas_log_write('    config_sfclayer_scheme     = '//trim(config_sfclayer_scheme))
  call mpas_log_write('    config_lsm_scheme          = '//trim(config_lsm_scheme))
  call mpas_log_write('')
+
+ if(config_pbl_scheme == 'bl_mynn' .or. config_pbl_scheme == 'bl_mynnedmf') then
+    call mpas_log_write('    config_mynn_closure        = $r', realArgs=(/config_mynn_closure/))
+    call mpas_log_write('    config_mynn_mixlength      = $i', intArgs=(/config_mynn_mixlength/))
+    call mpas_log_write('    config_mynn_edmf_mom       = $i', intArgs=(/config_mynn_edmf_mom/))
+    call mpas_log_write('    config_mynn_mixscalars     = $i', intArgs=(/config_mynn_mixscalars/))
+    call mpas_log_write('')
+ endif
 
  end subroutine physics_namelist_check
 
