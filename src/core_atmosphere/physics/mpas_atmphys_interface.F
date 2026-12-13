@@ -654,6 +654,7 @@ end subroutine pre_microphysics
  qr => scalars(index_qr,:,:)
 
 !initialize variables needed in the cloud microphysics schemes:
+!$acc parallel loop gang vector collapse(3) default(present)
  do j = jts, jte
  do k = kts, kte
  do i = its, ite
@@ -900,6 +901,7 @@ end subroutine pre_microphysics
  call mpas_pool_get_array(tend,'rt_diabatic_tend',rt_diabatic_tend)
 
 !update variables needed in the dynamical core:
+!$acc parallel loop gang vector collapse(3) default(present)
  do j = jts,jte
  do k = kts,mp_top_level
  do i = its,ite
@@ -936,6 +938,7 @@ end subroutine pre_microphysics
  ! no microphysics updates above mp_top_level
  ! why are we not applying this to theta and qv?
  if(kte .gt. mp_top_level) then
+!$acc parallel loop gang vector collapse(2) default(present)
     do i = its,ite
     do k = mp_top_level+1,kte
        qc(k,i) = 0.
@@ -946,6 +949,7 @@ end subroutine pre_microphysics
  endif
  
 !update surface pressure and calculates the surface pressure tendency:
+!$acc parallel loop gang vector collapse(2) default(present)
  do j = jts,jte
  do i = its,ite
     tem1 = zgrid(2,i)-zgrid(1,i)

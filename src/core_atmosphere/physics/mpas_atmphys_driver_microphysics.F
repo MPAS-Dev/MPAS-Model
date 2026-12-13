@@ -528,6 +528,7 @@
  call mpas_pool_get_array(diag_physics,'sr'        ,sr        )
 
 !variables common to all cloud microphysics schemes:
+!$acc parallel loop gang vector collapse(2) default(present)
  do j = jts, jte
  do i = its, ite
     rainncv_p(i,j) = 0._RKIND
@@ -535,6 +536,7 @@
  enddo
  enddo
 
+!$acc parallel loop gang vector default(present)
  do i = its,ite
     rainncv(i) = 0._RKIND
  enddo
@@ -602,15 +604,18 @@
  call mpas_pool_get_array(diag_physics,'snowncv'   ,snowncv   )
  call mpas_pool_get_array(diag_physics,'sr'        ,sr        )
 
+!$acc parallel loop gang vector default(present)
  do i = its,ite
     precipw(i) = 0._RKIND
  enddo
 
 !variables common to all cloud microphysics schemes:
+!$acc parallel loop gang vector collapse(2) default(present)
  do j = jts,jte
  do i = its,ite
 
     !precipitable water:
+!$acc loop seq
     do k = kts,kte
        rho_a = rho_p(i,k,j) / (1._RKIND + qv_p(i,k,j))
        precipw(i) = precipw(i) + qv_p(i,k,j) * rho_a * dz_p(i,k,j)
