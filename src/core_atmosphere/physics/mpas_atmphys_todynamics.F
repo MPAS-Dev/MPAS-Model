@@ -208,12 +208,19 @@
 !initialize the tendency for the potential temperature and all scalars due to PBL, convection,
 !and longwave and shortwave radiation:
  allocate(tend_th(nVertLevels,nCellsSolve))
- tend_th = 0._RKIND
+ !$acc parallel loop gang vector collapse(2) default(present)
+ do i = 1, nCellsSolve
+ do k = 1, nVertLevels
+    tend_th(k,i) = 0._RKIND
+ enddo
+ enddo
 
+ !$acc kernels default(present)
  tend_scalars(:,:,:)      = 0._RKIND
  tend_ru_physics(:,:)     = 0._RKIND
  tend_rtheta_physics(:,:) = 0._RKIND
  tend_rho_physics(:,:)    = 0._RKIND
+ !$acc end kernels
 
 
 !in case some variables are not allocated due to their associated packages. We need to make their pointers
@@ -486,6 +493,7 @@
 
 
 !convert the tendency for the potential temperature to tendency for the modified potential temperature:
+ !$acc parallel loop gang vector collapse(2) default(present)
  do i = 1, nCellsSolve
  do k = 1, nVertLevels
     coeff = (1. + R_v/R_d * scalars(index_qv,k,i))
