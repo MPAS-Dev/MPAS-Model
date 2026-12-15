@@ -692,10 +692,6 @@ contains
       ! del^4 horizontal filter.  We compute this as del^2 ( del^2 (u) ).
       ! First, storage to hold the result from the first del^2 computation.
 
-      !$acc enter data create(u_mix, turb_vflux, turb_vimp)
-      !$acc enter data create(idiag_lowr, idiag_main, idiag_uppr)
-      !$acc enter data create(qc_rhs, qc_new, dqdt_exp)
-
       !$acc parallel default(present)
 
       tau_12_factor = 0.0
@@ -902,9 +898,9 @@ contains
 
       if ( les_model_opt /= LES_MODEL_NONE ) then
 
-         !$acc parallel default(present)
          beta = 1.0_RKIND ! Parameter defines off centering of local implicit solve in [-1 +1]
          offc = 0.5_RKIND * (1.0_RKIND + beta) ! Off centering coefficient
+         !$acc parallel default(present)
 
          !$acc loop gang worker private(turb_vflux, turb_vimp, dqdt_exp, qc_rhs, qc_new, idiag_lowr, idiag_main, idiag_uppr)
          do iEdge=edgeSolveStart,edgeSolveEnd
@@ -1017,10 +1013,6 @@ contains
 
       end if
 
-      !$acc exit data delete(u_mix, turb_vflux, turb_vimp)
-      !$acc exit data delete(idiag_lowr, idiag_main, idiag_uppr)
-      !$acc exit data delete(qc_rhs, qc_new, dqdt_exp)
-
       DEBUG_WRITE(' exiting u_dissipation_3d ')
 
    end subroutine u_dissipation_3d
@@ -1116,10 +1108,6 @@ contains
 
       DEBUG_WRITE(' begin w_dissipation_3d ')
       DEBUG_WRITE(' 4th order hyperviscosity is $r ' COMMA realArgs=(/h_mom_eddy_visc4/))
-
-      !$acc enter data create(turb_vflux, turb_vimp)
-      !$acc enter data create(idiag_lowr, idiag_main, idiag_uppr)
-      !$acc enter data create(dv_rhs, qc_rhs, qc_new, dqdt_exp)
 
       !$acc parallel default(present)
 
@@ -1285,10 +1273,6 @@ contains
          !$acc end parallel
 
       end if
-
-      !$acc exit data delete(turb_vflux, turb_vimp)
-      !$acc exit data delete(idiag_lowr, idiag_main, idiag_uppr)
-      !$acc exit data delete(dv_rhs, qc_rhs, qc_new, dqdt_exp)
 
       DEBUG_WRITE(' exiting w_dissipation_3d ')
 
