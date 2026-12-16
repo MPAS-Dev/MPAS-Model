@@ -271,7 +271,6 @@
  integer,pointer:: nCellsSolve,nVertLevels
  integer,pointer:: index_nifa,index_nwfa
 
- real(kind=RKIND),dimension(:),pointer    :: areaCell
  real(kind=RKIND),dimension(:),pointer    :: nifa2d,nwfa2d
  real(kind=RKIND),dimension(:,:),pointer  :: zgrid,zz
  real(kind=RKIND),dimension(:,:),pointer  :: rho_zz,nifa,nwfa
@@ -298,7 +297,6 @@
  call mpas_pool_get_dimension(mesh,'nCellsSolve',nCellsSolve)
  call mpas_pool_get_dimension(mesh,'nVertLevels',nVertLevels)
 
- call mpas_pool_get_array(mesh,'areaCell',areaCell)
  call mpas_pool_get_array(mesh,'zgrid'   ,zgrid   )
  call mpas_pool_get_array(mesh,'zz'      ,zz      )
 
@@ -399,7 +397,7 @@
        deltaz = 9.0
     endif
     nwfa2d(iCell) = max(nwfa_default, min(aero_max, nwfa(k,iCell))) * &
-         0.000196 * (5.0 / deltaz) * (areaCell(iCell) / 9.e6)
+                    0.000196 * (5.0 / deltaz) ! * (areaCell(iCell) / 9.e6)
     nifa2d(iCell) = 0._RKIND
  enddo
 
