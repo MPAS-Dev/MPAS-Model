@@ -106,7 +106,6 @@
                                   config_radt_lw_scheme,    &
                                   config_radt_sw_scheme,    &
                                   config_sfclayer_scheme
- logical,pointer:: config_mynn_tkeadvect
 
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
@@ -122,7 +121,6 @@
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
  call mpas_pool_get_config(configs,'config_sfclayer_scheme'  ,config_sfclayer_scheme  )
- call mpas_pool_get_config(configs,'config_mynn_tkeadvect'   ,config_mynn_tkeadvect   )
 
  call mpas_log_write('')
  call mpas_log_write('----- Setting up physics suite '''//trim(config_physics_suite)//''' -----')
@@ -208,15 +206,6 @@
     write(mpas_err_message,'(A,A20)') 'illegal value for pbl_scheme: ', &
           trim(config_pbl_scheme)
     call physics_error_fatal(mpas_err_message)
-
- endif
-
-!advection of the MYNN TKE: MPAS does not advect qke_adv. with config_mynn_tkeadvect = true, the MYNN scheme
-!would replace qke with qke_adv, a field that is never updated:
- if(config_pbl_scheme .eq. 'bl_mynn' .and. config_mynn_tkeadvect) then
-
-    call physics_error_fatal('config_mynn_tkeadvect = true is not supported: ' // &
-                             'MPAS does not advect the MYNN TKE (qke_adv)')
 
  endif
 
