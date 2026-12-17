@@ -2314,7 +2314,7 @@
                 <nml_option name="config_urban_physics" type="integer" default_value="0" in_defaults="false"
                      units="-"
                      description="option for urban physics parameterization"
-			possible_values=">0 to turn on the urban physics; 0 otherwise (no urban in MPAS currently)"/>
+                     possible_values=">0 to turn on the urban physics; 0 otherwise (no urban in MPAS currently)"/>
 
                 <nml_option name="config_n_microp" type="integer" default_value="1" in_defaults="false"
                      units="-"

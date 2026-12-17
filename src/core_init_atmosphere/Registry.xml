@@ -473,20 +473,20 @@
                         <var name="soilcl2" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
                         <var name="soilcl3" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
                         <var name="soilcl4" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="croptype" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="fdepthxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="rechclim" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="eqzwt" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="riverbedxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="irfract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="sifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="mifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="fifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="planting" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="harvest" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="season_gdd" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="td_fraction" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-			<var name="var2d" packages="vertical_stage_in;met_stage_in"/>
+                        <var name="croptype" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="fdepthxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="rechclim" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="eqzwt" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="riverbedxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="irfract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="sifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="mifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="fifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="planting" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="harvest" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="season_gdd" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="td_fraction" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+                        <var name="var2d" packages="vertical_stage_in;met_stage_in"/>
                         <var name="con" packages="vertical_stage_in;met_stage_in"/>
                         <var name="oa1" packages="vertical_stage_in;met_stage_in"/>
                         <var name="oa2" packages="vertical_stage_in;met_stage_in"/>
@@ -588,20 +588,20 @@
                         <var name="soilcl1"/>
                         <var name="soilcl2"/>
                         <var name="soilcl3"/>
-			<var name="soilcl4"/>
-			<var name="croptype"/>
-			<var name="fdepthxy"/>
-			<var name="rechclim"/>
-			<var name="eqzwt"/>
-			<var name="riverbedxy"/>
-			<var name="irfract"/>
-			<var name="sifract"/>
-			<var name="mifract"/>
-			<var name="fifract"/>
-			<var name="planting"/>
-			<var name="harvest"/>
-			<var name="season_gdd"/>
-			<var name="td_fraction"/>
+                        <var name="soilcl4"/>
+                        <var name="croptype"/>
+                        <var name="fdepthxy"/>
+                        <var name="rechclim"/>
+                        <var name="eqzwt"/>
+                        <var name="riverbedxy"/>
+                        <var name="irfract"/>
+                        <var name="sifract"/>
+                        <var name="mifract"/>
+                        <var name="fifract"/>
+                        <var name="planting"/>
+                        <var name="harvest"/>
+                        <var name="season_gdd"/>
+                        <var name="td_fraction"/>
                         <var name="var2d" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
                         <var name="con" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
                         <var name="oa1" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
@@ -938,19 +938,19 @@
                      description="fraction of ncrop types needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
 
-		<var name="fdepthxy" type="real" dimensions="nCells" units="m"
+                <var name="fdepthxy" type="real" dimensions="nCells" units="m"
                      description="f factor for MMF groundwater needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
 
-		<var name="rechclim" type="real" dimensions="nCells" units="mm"
+                <var name="rechclim" type="real" dimensions="nCells" units="mm"
                      description="recharge climatology for MMF groundwater needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
 
-		<var name="eqzwt" type="real" dimensions="nCells" units="m"
+                <var name="eqzwt" type="real" dimensions="nCells" units="m"
                      description="climatology water table for MMF groundwater needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
 
-		<var name="riverbedxy" type="real" dimensions="nCells" units="m"
+                <var name="riverbedxy" type="real" dimensions="nCells" units="m"
                      description="riverbed elevation for MMF groundwater needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
                         
