@@ -1733,13 +1733,13 @@
                              description="Rain number concentration"
                              packages="mp_thompson_in;mp_thompson_aers_in;mp_tempo_in"/>
 
-                        <var name="ng" array_group="number" units="nb kg^{-1}"
-                             description="Graupel number concentration"
-                             packages="tempo_hailaware_in"/>		
-
                         <var name="nc" array_group="number" units="nb kg^{-1}"
                              description="Cloud water number concentration"
                              packages="mp_thompson_aers_in;tempo_aerosolaware_in"/>
+
+                        <var name="ng" array_group="number" units="nb kg^{-1}"
+                             description="Graupel number concentration"
+                             packages="tempo_hailaware_in"/>		
 
                         <var name="nifa" array_group="number" units="nb kg^{-1}"
                              description="Ice-friendly aerosol number concentration"
@@ -2108,13 +2108,13 @@
                              description="Tendency of rain number concentration multiplied by dry air density divided by d(zeta)/dz"
                              packages="mp_thompson_in;mp_thompson_aers_in;mp_tempo_in"/>
 
-                        <var name="tend_ng" name_in_code="ng" array_group="number" units="nb m^{-3} s^{-1}" 
-                             description="Tendency of graupel number concentration multiplied by dry air density divided by d(zeta)/dz"
-                             packages="tempo_hailaware_in"/>					
-
                         <var name="tend_nc" name_in_code="nc" array_group="number" units="nb m^{-3} s^{-1}"
                              description="Tendency of cloud water number concentration multiplied by dry air density divided by d(zeta)/dz"
                              packages="mp_thompson_aers_in;tempo_aerosolaware_in"/>
+
+                        <var name="tend_ng" name_in_code="ng" array_group="number" units="nb m^{-3} s^{-1}" 
+                             description="Tendency of graupel number concentration multiplied by dry air density divided by d(zeta)/dz"
+                             packages="tempo_hailaware_in"/>					
 
                         <var name="tend_nifa" name_in_code="nifa" array_group="number" units="nb m^{-3} s^{-1}"
                              description="Tendency of ice-friendly aerosol number concentration multiplied by dry air density divided by d(zeta)/dz"
@@ -2198,13 +2198,13 @@
                              units="m^{-3} s^{-1}"
                              description="Lateral boundary tendency of rain number concentration"/>
 
-                        <var name="lbc_ng" name_in_code="ng" array_group="number" packages="tempo_hailaware_in"
-                             units="m^{-3} s^{-1}"
-                             description="Lateral boundary tendency of graupel number concentration"/>
-
                         <var name="lbc_nc" name_in_code="nc" array_group="number" packages="mp_thompson_aers_in;tempo_aerosolaware_in"
                              units="m^{-3} s^{-1}"
                              description="Lateral boundary tendency of cloud water number concentration"/>
+
+                        <var name="lbc_ng" name_in_code="ng" array_group="number" packages="tempo_hailaware_in"
+                             units="m^{-3} s^{-1}"
+                             description="Lateral boundary tendency of graupel number concentration"/>
 
                         <var name="lbc_nifa" name_in_code="nifa" array_group="number" packages="mp_thompson_aers_in;tempo_aerosolaware_in"
                              units="m^{-3} s^{-1}"
