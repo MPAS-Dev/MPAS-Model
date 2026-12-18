@@ -610,6 +610,7 @@ contains
       integer, dimension(nCells+1), intent(in) :: nEdgesOnCell
       integer, dimension(vertexDegree,nVertices+1), intent(in) :: edgesOnVertex
 
+      real (kind=RKIND), intent(in) :: dt
       real (kind=RKIND), intent(in) :: h_mom_eddy_visc4
       real (kind=RKIND), intent(in) :: v_mom_eddy_visc2
       real (kind=RKIND), intent(in) :: config_del4u_div_factor
@@ -641,7 +642,6 @@ contains
       real (kind=RKIND), dimension(nVertLevels), intent(in) :: rdzw
       real (kind=RKIND), dimension(nVertLevels), intent(in) :: fzm
       real (kind=RKIND), dimension(nVertLevels), intent(in) :: fzp
-      real (kind=RKIND), intent(in) :: dt
 
       !  scratch space from calling routine
       real (kind=RKIND), dimension(nVertLevels,nEdges+1) :: delsq_u
@@ -1002,9 +1002,6 @@ contains
                ! Implicit estimate of tendency and update
                dqdt_imp = qc_new(k) / dt
                tend_u_euler(k,iEdge) = tend_u_euler(k,iEdge) + dqdt_imp
-
-               ! Debug difference between exp and imp estimates
-               !print *, k, dqdt_exp(k), dqdt_imp
             end do
 
          end do
@@ -1052,6 +1049,7 @@ contains
       integer, intent(in) :: les_model_opt
       integer, intent(in) :: les_surface_opt
 
+      real (kind=RKIND), intent(in) :: dt
       real (kind=RKIND), intent(in) :: h_mom_eddy_visc4
       real (kind=RKIND), intent(in) :: v_mom_eddy_visc2
 
@@ -1086,7 +1084,6 @@ contains
       ! Insert column variables for implicit tridiagonal system (3 column arrays)
       real (kind=RKIND) :: beta
       real (kind=RKIND) :: offc
-      real (kind=RKIND), intent(in) :: dt
       real (kind=RKIND) :: delta_w
       real (kind=RKIND) :: dqdt_imp
       real (kind=RKIND), dimension(nVertLevels+1) :: turb_vimp
@@ -1264,9 +1261,6 @@ contains
                ! Implicit estimate of tendency and update
                dqdt_imp = qc_new(k) / dt - rdzw(k)*(dv_rhs(k) - dv_rhs(k-1))
                tend_w_euler(k,iCell) = tend_w_euler(k,iCell) + dqdt_imp
-
-               ! Debug difference between exp and imp estimates
-               !print *, k, dqdt_exp(k), dqdt_imp, w(k,iCell)
             end do
          end do
 
@@ -1325,15 +1319,12 @@ contains
 
       type (MPAS_Clock_type), intent(in) :: clock
 
-      real (kind=RKIND) :: beta
-      real (kind=RKIND) :: offc
-      real (kind=RKIND), intent(in) :: dt
-
       integer, dimension(nCells+1), intent(in) :: nEdgesOnCell
       integer, dimension(maxEdges,nCells+1), intent(in) :: EdgesOnCell
 
       integer, dimension(2,nEdges+1), intent(in) :: cellsOnEdge
 
+      real (kind=RKIND), intent(in) :: dt
       real (kind=RKIND), intent(in) :: h_theta_eddy_visc4
       real (kind=RKIND), intent(in) :: v_theta_eddy_visc2
       real (kind=RKIND), intent(in) :: prandtl_inv
@@ -1354,7 +1345,6 @@ contains
       real (kind=RKIND), dimension(nVertLevels,nCells+1), intent(in) :: uReconstructZonal, uReconstructMeridional
 
       real (kind=RKIND), dimension(nVertLevels,nCells+1), intent(in) :: t_init
-
       real (kind=RKIND), dimension(nVertLevels,nCells+1), intent(in) :: bv_freq2
       real (kind=RKIND), dimension(nVertLevels,nCells+1), intent(in) :: prandtl_3d_inv
       real (kind=RKIND), dimension(num_scalars,nVertLevels,nCells+1), intent(in) :: scalars
@@ -1373,6 +1363,8 @@ contains
 
       ! local variables
       integer :: cell1, cell2, iEdge, iCell, i, k, iScalar
+      real (kind=RKIND) :: beta
+      real (kind=RKIND) :: offc
       real (kind=RKIND) :: r_areaCell, edge_sign, theta_turb_flux, pr_scale
       real (kind=RKIND) :: z1, z2, z3, z4, zm, z0, zp
       real (kind=RKIND), dimension(nVertLevels) :: t_mix
@@ -1611,10 +1603,6 @@ contains
                   z0 = 0.5*(z2+z3)
                   zp = 0.5*(z3+z4)
 
-                  !tend_theta_euler(k,iCell) = tend_theta_euler(k,iCell) + v_theta_eddy_visc2*prandtl_inv*rho_zz(k,iCell)*(&
-                  !                         ((theta_m(k+1,iCell)-t_init(k+1,iCell))-(theta_m(k  ,iCell)-t_init(k,iCell)))/(zp-z0)      &
-                  !                        -((theta_m(k  ,iCell)-t_init(k,iCell))-(theta_m(k-1,iCell)-t_init(k-1,iCell)))/(z0-zm) )/(0.5*(zp-zm))
-
                   ! This version is explicit in the new variable t_mix (just to make the computation more readable)
                   tend_theta_euler(k,iCell) = tend_theta_euler(k,iCell) + v_theta_eddy_visc2*prandtl_inv*rho_zz(k,iCell)*(&
                                            (t_mix(k+1)-t_mix(k))/(zp-z0)      &
@@ -1764,13 +1752,9 @@ contains
                ! Implicit estimate of tendency and update
                dqdt_imp = qc_new(k) / dt
                tend_theta_euler(k,iCell) = tend_theta_euler(k,iCell) + dqdt_imp
-
-               ! Debug difference between exp and imp estimates
-               !print *, k, dqdt_exp(k), dqdt_imp, theta_m(k,iCell)
             end do
 
             if (mix_scalars ) then
-
                ! compute turbulent fluxes
                !$acc loop vector
                do iScalar=1,num_scalars
@@ -1856,7 +1840,6 @@ contains
       !  ld(*) lower diagonal (Ai,i-1)                                                                  
       !  md(*) principal diagonal (Ai,i)                                                                
       !  ud(*) upper diagonal (Ai,i+1)                                                                  
-      !  iEdge edge index from calling routine                                                                                           
       ! Output                                                                                           
       !  x     results                                                                                   
       !ccccccccccccccccccccccccccccccc                                                                   
@@ -1881,7 +1864,7 @@ contains
       do k=kts+1,kte
          rhs(k)=rhs(k)-ld(k)*rhs(k-1)/md(k-1)
       enddo
-!DIR$ IVDEP
+
       !$acc loop seq
       do k=kts,kte
          x(k)=rhs(k)/md(k)
