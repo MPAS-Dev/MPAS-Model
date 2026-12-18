@@ -347,6 +347,8 @@ USE mpas_kind_types
                     TVG,TT,XXXVG,TVGL,SMG,CMCG,FLXHUMVG,FLXHUMT,      & ! H (add in urban-nbs)
                     lf_urb_s, z0_urb, vegfrac_in,                     & ! I (distributed aerodynamics)
                     EMISS )
+
+   USE, INTRINSIC :: ieee_arithmetic, ONLY: ieee_is_finite
    IMPLICIT NONE
 
    REAL(kind=RKIND), PARAMETER    :: CP=0.24          ! heat capacity of dry air  [cgs unit]  ! cal/g/c
@@ -811,7 +813,8 @@ USE mpas_kind_types
  !Calculate Building Width and Street Width Based on BEP formulation
  if(lb_urb.gt.lp_urb)THEN             ! building surface to plan area ratio > plain area fraction
   BW=2.*hgt_urb*lp_urb/(lb_urb-lp_urb)
-  SW=2.*hgt_urb*lp_urb*((frc_urb/lp_urb)-1.)/(lb_urb-lp_urb)
+  !SW=2.*hgt_urb*lp_urb*((frc_urb/lp_urb)-1.)/(lb_urb-lp_urb)
+  SW=BW*(1.0/lp_urb-1.0) ! lp/lb are already urban-area normalized in init; cenlinhe 12/17/2026
   !write(mesg,*) 'Building Width',BW
   !WRITE_MESSAGE(mesg)
   !write(mesg,*) 'Street Width',SW
@@ -868,7 +871,10 @@ USE mpas_kind_types
 
       Z0C = ZR * ( 1.0 - ZDC/ZR ) * &
            exp (-(0.5 * beta_macd * Cd / (VonK**2) * ( 1.0-ZDC/ZR) * lambda_f )**(-0.5))         ! e.q 26 in Macdonald's (1998)
-     
+
+      ! prevent Z0C being close to zero with small lambda_f; cenlinhe 12/17/2026
+      Z0C = MAX(Z0C, 0.01) ! lower limit: bare soil z0=0.01m
+
       if(zo_check.eq.1)THEN
         write(mesg,*) 'Roughness Length NUDAPT',Z0C
         WRITE_MESSAGE(mesg)
@@ -1029,12 +1035,9 @@ USE mpas_kind_types
      ZC=0.7*ZR
      XLB=0.4*(ZR-ZDC)
      ! BB formulation from Inoue (1963)
-! #ifdef DOUBLE_PRECISION                                                 ! dlog is newly added (Yuqi) - code follows HRLDAS (2025 summer)
-!     BB = 0.4 * ZR / ( XLB * dlog( ( ZR - ZDC ) / Z0C ) )
-! #else
-     BB = 0.4 * ZR / ( XLB * alog( ( ZR - ZDC ) / Z0C ) )
-! #endif
+     BB = 0.4 * ZR / ( XLB * log( ( ZR - ZDC ) / Z0C ) )
      UC=UR*EXP(-BB*(1.-ZC/ZR))
+     UC = max(UC, 0.001) ! add lower limit to prevent NaN in CH_SCHEME, cenlinhe 12/17/2026
    ELSE
      ! PRINT *, 'Warning ZR + 2m  is larger than the 1st WRF level' 
      ZC=ZA/2.
@@ -1057,7 +1060,7 @@ USE mpas_kind_types
    IF (SSG > 0.0) THEN
 
      IF(SHADOW) THEN              ! shadow effects, calculate SLX
-       FAI=XLAT    !*PI/180.  CH: XLAT is radians in MPAS and degree in WRF
+       FAI=XLAT*PI/180.  ! XLAT is degree
        THEATAS=ABS(ASIN(COSZ))
        THEATAZ=ABS(ACOS(COSZ))
 
@@ -1648,7 +1651,11 @@ ENDIF
 
        DTB =  (GF*FY-F*GY)/(FX*GY-GX*FY)
        DTG = -(GF+GX*DTB)/GY
-       
+
+       ! increase solver stability: cap each wall/road Newton increment at 5 K; cenlinhe 12/17/2026
+       IF (ieee_is_finite(DTB)) DTB = SIGN(MIN(ABS(DTB),5.0),DTB)
+       IF (ieee_is_finite(DTG)) DTG = SIGN(MIN(ABS(DTG),5.0),DTG)
+
        TB = TBP + DTB
        TG = TGP + DTG
 
@@ -1661,6 +1668,13 @@ ENDIF
          TC1=RW*ALPHAC+RW*ALPHAG+W*ALPHAB
          TC2=RW*ALPHAC*TA+RW*ALPHAG*TGP+W*ALPHAB*TBP
          TC=TC2/TC1
+
+         ! Recompute saturation humidity so QC2,QC is calculated using
+         ! the current timestep's TBP and TGP; cenlinhe 12/17/2026
+         ES=6.11*EXP((2.5*10.**6./461.51)*(TBP-273.15)/(273.15*TBP))
+         QS0B=0.622*ES/(PS-0.378*ES)
+         ES=6.11*EXP((2.5*10.**6./461.51)*(TGP-273.15)/(273.15*TGP))
+         QS0G=0.622*ES/(PS-0.378*ES)
 
          QC1=RW*ALPHAC+RW*ALPHAG*BETG+W*ALPHAB*BETB
          QC2=RW*ALPHAC*QA+RW*ALPHAG*BETG*QS0G+W*ALPHAB*BETB*QS0B
@@ -2413,16 +2427,9 @@ ENDIF
      PSIH = -5. * XXX
    ELSE
      X = (1.-16.*XXX)**0.25
-! #ifdef DOUBLE_PRECISION                  ! newly added in this version (nbs comment)
-! Code follows HRLDAS here (2025 summer) (Yuqi)
-!     PSIM = 2.*DLOG((1.+X)/2.) + DLOG((1.+X*X)/2.) - 2.*ATAN(X) + PI/2.
-!     PSIH = 2.*DLOG((1.+X*X)/2.)
-!#else
-     PSIM = 2.*ALOG((1.+X)/2.) + ALOG((1.+X*X)/2.) - 2.*ATAN(X) + PI/2.
-     PSIH = 2.*ALOG((1.+X*X)/2.)
-!#endif
+     PSIM = 2.*LOG((1.+X)/2.) + LOG((1.+X*X)/2.) - 2.*ATAN(X) + PI/2.
+     PSIH = 2.*LOG((1.+X*X)/2.)
    END IF
-!#ifdef DOUBLE_PRECISION                 !newly added in this version (nbs comment)
 
 !   GZ1OZ0 = DLOG(Z/Z0)
 !   CD = 0.4**2./(DLOG(Z/Z0)-PSIM)**2.
@@ -2464,25 +2471,11 @@ ENDIF
       PSIH2 = -5. * XXX2
    ELSE
       X = (1.-16.*XXX2)**0.25
-!#ifdef DOUBLE_PRECISION          
-
-!      PSIM2 = 2.*DLOG((1.+X)/2.) + DLOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)     ! newly added in this version (nbs comment)
-!      PSIH2 = 2.*DLOG((1.+X*X)/2.)
-!#else
-      PSIM2 = 2.*ALOG((1.+X)/2.) + ALOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)
-      PSIH2 = 2.*ALOG((1.+X*X)/2.)
-
-!#endif
+      PSIM2 = 2.*LOG((1.+X)/2.) + LOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)
+      PSIH2 = 2.*LOG((1.+X*X)/2.)
    END IF
-!
-!#ifdef DOUBLE_PRECISION
 
-!   CHS2 = 0.4*UST/(DLOG(2./Z0H)-PSIH2) ! cenlin 03/09/2023: uncomment to allow CHS2 calc for offline hrldas-urban    ! newly commented in this version following WRF v4.7.1 (urban-nbs comment)
-!
-!#else
-!   CHS2 = 0.4*UST/(ALOG(2./Z0H)-PSIH2) ! cenlin 03/09/2023: uncomment to allow CHS2 calc for offline hrldas-urban
-
-!#endif
+!   CHS2 = 0.4*UST/(LOG(2./Z0H)-PSIH2) ! cenlin 03/09/2023: uncomment to allow CHS2 calc for offline hrldas-urban
 
    XXX10 = (10./Z)*XXX
    IF ( XXX10 >= 1. ) XXX10 = 1.
@@ -2493,16 +2486,9 @@ ENDIF
       PSIH10 = -5. * XXX10
    ELSE
       X = (1.-16.*XXX10)**0.25
-!#ifdef DOUBLE_PRECISION
-!      PSIM10 = 2.*DLOG((1.+X)/2.) + DLOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)       ! newly added in this version (nbs comment)
-!      PSIH10 = 2.*DLOG((1.+X*X)/2.)                                                    ! newly added in this version (nbs comment)
-!#else
-      PSIM10 = 2.*ALOG((1.+X)/2.) + ALOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)
-      PSIH10 = 2.*ALOG((1.+X*X)/2.)
-!#endif
-
+      PSIM10 = 2.*LOG((1.+X)/2.) + LOG((1.+X*X)/2.) - 2.*ATAN(X) + 2.*ATAN(1.)
+      PSIH10 = 2.*LOG((1.+X*X)/2.)
    END IF
-!#ifdef DOUBLE_PRECISION                 ! newly added below in this version (urban-nbs comment)
 
 !   PSIX = DLOG(Z/Z0) - PSIM
 !   PSIT = DLOG(Z/Z0H) - PSIH
@@ -2578,29 +2564,17 @@ ENDIF
 
         X=(1.-16.*XXX)**0.25
         X0=(1.-16.*XXX0)**0.25
-!#ifdef DOUBLE_PRECISION                                   ! newly added in the new version (nbs comment)
 
-!        PSIM=DLOG((Z+Z0)/Z0) &
-!            -DLOG((X+1.)**2.*(X**2.+1.)) &
-!            +2.*ATAN(X) &
-!            +DLOG((X+1.)**2.*(X0**2.+1.)) &
-!            -2.*ATAN(X0)
-!        FAIH=1./SQRT(1.-16.*XXX)
-!        PSIH=DLOG((Z+Z0)/Z0)+0.4*B1 &
-!            -2.*DLOG(SQRT(1.-16.*XXX)+1.) &
-!            +2.*DLOG(SQRT(1.-16.*XXX0)+1.)
-!#else
-        PSIM=ALOG((Z+Z0)/Z0) &
-            -ALOG((X+1.)**2.*(X**2.+1.)) &
+        PSIM=LOG((Z+Z0)/Z0) &
+            -LOG((X+1.)**2.*(X**2.+1.)) &
             +2.*ATAN(X) &
-            +ALOG((X0+1.)**2.*(X0**2.+1.)) &          ! replace first X with X0 in the new version (urban-nbs comment)
+            +LOG((X0+1.)**2.*(X0**2.+1.)) &          ! replace first X with X0 in the new version (urban-nbs comment)
             -2.*ATAN(X0)
         FAIH=1./SQRT(1.-16.*XXX)
-        PSIH=ALOG((Z+Z0)/Z0)+0.4*B1 &
-            -2.*ALOG(SQRT(1.-16.*XXX)+1.) &
-            +2.*ALOG(SQRT(1.-16.*XXX0)+1.)
+        PSIH=LOG((Z+Z0)/Z0)+0.4*B1 &
+            -2.*LOG(SQRT(1.-16.*XXX)+1.) &
+            +2.*LOG(SQRT(1.-16.*XXX0)+1.)
 
-!#endif
         DPSIM=(1.-16.*XXX)**(-0.25)/XXX &
              -(1.-16.*XXX0)**(-0.25)/XXX
         DPSIH=1./SQRT(1.-16.*XXX)/XXX &
@@ -2620,30 +2594,16 @@ ENDIF
    ELSE IF(RIB >= 0.142857) THEN
 
       XXX=0.714
-!#ifdef DOUBLE_PRECISION
-!      PSIM=DLOG((Z+Z0)/Z0)+7.*XXX          ! newly added in the new version (nbs comment)
-!#else
-      PSIM=ALOG((Z+Z0)/Z0)+7.*XXX
-!#endif
+      PSIM=LOG((Z+Z0)/Z0)+7.*XXX
       PSIH=PSIM+0.4*B1
 
    ELSE
-!#ifdef DOUBLE_PRECISION
-!      AL=DLOG((Z+Z0)/Z0)                    ! newly added in the new version (nbs comment)
-!#else
-      AL=ALOG((Z+Z0)/Z0)
-!#endif
+      AL=LOG((Z+Z0)/Z0)
       XKB=0.4*B1
       DD=-4.*RIB*7.*XKB*AL+(AL+XKB)**2.
       IF(DD <= 0.) DD=0.
       XXX=(AL+XKB-2.*RIB*7.*AL-SQRT(DD))/(2.*(RIB*7.**2-7.))
-!#ifdef DOUBLE_PRECISION
-
-!      PSIM=DLOG((Z+Z0)/Z0)+7.*MIN(XXX,0.714)             ! newly added in the new version (nbs comment)
-!#else
-      PSIM=ALOG((Z+Z0)/Z0)+7.*MIN(XXX,0.714)
-
-!#endif
+      PSIM=LOG((Z+Z0)/Z0)+7.*MIN(XXX,0.714)
       PSIH=PSIM+0.4*B1
 
    END IF
@@ -2672,13 +2632,7 @@ ENDIF
    REAL(kind=RKIND), INTENT(INOUT) :: RIB
    REAL(kind=RKIND)                :: A2, XX, CH, CMB, CHB
 
-!#ifdef DOUBLE_PRECISION
-
-!   A2=(0.4/DLOG(Z/Z0))**2.                   ! newly added in the new version (nbs comment)
-!#else
-   A2=(0.4/ALOG(Z/Z0))**2.
-
-!#endif
+   A2=(0.4/LOG(Z/Z0))**2.
    IF(RIB <= -15.) RIB=-15.
 
    IF(RIB >= 0.0) THEN
@@ -2715,11 +2669,7 @@ ENDIF
    REAL(kind=RKIND), INTENT(INOUT) :: RIB 
    REAL(kind=RKIND)                :: A2, FM, FH, CH, CHH 
 
-!#ifdef DOUBLE_PRECISION
-!   A2=(0.4/DLOG(Z/Z0))**2.                  ! newly added in the new version (nbs comment)
-!#else
-   A2=(0.4/ALOG(Z/Z0))**2.
-!#endif
+   A2=(0.4/LOG(Z/Z0))**2.
    IF(RIB <= -15.) RIB=-15.
 
    IF(RIB >= 0.0) THEN 

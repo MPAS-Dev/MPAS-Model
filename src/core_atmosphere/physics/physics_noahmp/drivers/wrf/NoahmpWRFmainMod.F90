@@ -105,8 +105,8 @@ contains
     INTEGER,                                         INTENT(IN   ) ::  YR           ! 4-digit year
     REAL,                                            INTENT(IN   ) ::  JULIAN       ! Julian day
     REAL,    DIMENSION( ims:ime,          jms:jme ), INTENT(IN   ) ::  COSZIN       ! cosine zenith angle
-    REAL,    DIMENSION( ims:ime,          jms:jme ), INTENT(IN   ) ::  XLAT         ! latitude [rad]
-    REAL,    DIMENSION( ims:ime,          jms:jme ), INTENT(IN   ) ::  XLONG        ! latitude [rad]
+    REAL,    DIMENSION( ims:ime,          jms:jme ), INTENT(IN   ) ::  XLAT         ! latitude [degree]
+    REAL,    DIMENSION( ims:ime,          jms:jme ), INTENT(IN   ) ::  XLONG        ! longitude [degree]
     REAL,    DIMENSION( ims:ime, kms:kme, jms:jme ), INTENT(IN   ) ::  DZ8W         ! thickness of atmo layers [m]
     REAL,                                            INTENT(IN   ) ::  DT           ! timestep [s]
     REAL,    DIMENSION(1:nsoil),                     INTENT(IN   ) ::  DZS          ! thickness of soil layers [m]

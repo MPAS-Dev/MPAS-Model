@@ -38,7 +38,7 @@ contains
 
     ! Input variables
     if ( .not. allocated (NoahmpIO%COSZEN)    ) allocate ( NoahmpIO%COSZEN     (ITS:ITE         ) ) ! cosine zenith angle
-    if ( .not. allocated (NoahmpIO%XLAT)      ) allocate ( NoahmpIO%XLAT       (ITS:ITE         ) ) ! latitude [radians] 
+    if ( .not. allocated (NoahmpIO%XLAT)      ) allocate ( NoahmpIO%XLAT       (ITS:ITE         ) ) ! latitude [degree] 
     if ( .not. allocated (NoahmpIO%DX)        ) allocate ( NoahmpIO%DX         (ITS:ITE         ) ) ! grid spacing [m] 
     if ( .not. allocated (NoahmpIO%DY)        ) allocate ( NoahmpIO%DY         (ITS:ITE         ) ) ! grid spacing [m]  
     if ( .not. allocated (NoahmpIO%DZS)       ) allocate ( NoahmpIO%DZS        (1:NSOIL         ) ) ! thickness of soil layers [m]
@@ -253,7 +253,7 @@ contains
     if ( .not. allocated (NoahmpIO%ZNT)        ) allocate ( NoahmpIO%ZNT         (ITS:ITE) ) ! roughness length output to WRF 
     if ( .not. allocated (NoahmpIO%QTDRAIN)    ) allocate ( NoahmpIO%QTDRAIN     (ITS:ITE) ) ! tile drainage (mm)
     if ( .not. allocated (NoahmpIO%TD_FRACTION)) allocate ( NoahmpIO%TD_FRACTION (ITS:ITE) ) ! tile drainage fraction
-    if ( .not. allocated (NoahmpIO%XLONG)      ) allocate ( NoahmpIO%XLONG       (ITS:ITE) ) ! longitude
+    if ( .not. allocated (NoahmpIO%XLONG)      ) allocate ( NoahmpIO%XLONG       (ITS:ITE) ) ! longitude (degree)
     if ( .not. allocated (NoahmpIO%TERRAIN)    ) allocate ( NoahmpIO%TERRAIN     (ITS:ITE) ) ! terrain height
     if ( .not. allocated (NoahmpIO%GVFMIN)     ) allocate ( NoahmpIO%GVFMIN      (ITS:ITE) ) ! annual minimum in vegetation fraction
     if ( .not. allocated (NoahmpIO%GVFMAX)     ) allocate ( NoahmpIO%GVFMAX      (ITS:ITE) ) ! annual maximum in vegetation fraction

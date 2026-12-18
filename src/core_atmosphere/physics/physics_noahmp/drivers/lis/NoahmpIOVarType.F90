@@ -77,8 +77,8 @@ module NoahmpIOVarType
     integer,                allocatable, dimension(:,:)    ::  isltyp              ! soil type
     integer,                allocatable, dimension(:,:)    ::  urban_vegtype       ! urban land cover type index [-]
     real(kind=kind_noahmp)                                 ::  dtbl                ! timestep [s]
-    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  xlat                ! latitude in decimal degree [rad]
-    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  xlon                ! longitude in decimal year [rad]
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  xlat                ! latitude in decimal degree [degree]
+    real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  xlon                ! longitude in decimal year [degree]
     real(kind=kind_noahmp), allocatable, dimension(:,:)    ::  tmn                 ! deep soil temperature [K]
     real(kind=kind_noahmp), allocatable, dimension(:,:,:)  ::  shdfac_monthly      ! monthly values for green vegetation fraction []
     real(kind=kind_noahmp), allocatable, dimension(:,:,:)  ::  DZ8W                ! thickness of atmo layers [m]

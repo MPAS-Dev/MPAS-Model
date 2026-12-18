@@ -607,6 +607,14 @@
     lf_urb2d(2,iCell) = urb_param(97,iCell)
     lf_urb2d(3,iCell) = urb_param(98,iCell)
     lf_urb2d(4,iCell) = urb_param(99,iCell)
+
+    ! Normalize raw grid-area LP/LB/LF once, after reading urb_param.
+    if (.not. config_slucm_distributed_drag .and. frc_urb2d(iCell) > 0.0) then
+       lp_urb2d(iCell)   = lp_urb2d(iCell) / frc_urb2d(iCell)
+       lb_urb2d(iCell)   = lb_urb2d(iCell) / frc_urb2d(iCell)
+       lf_urb2d(:,iCell) = lf_urb2d(:,iCell) / frc_urb2d(iCell)
+    endif
+
  enddo
 
  endif ! config_urban_static

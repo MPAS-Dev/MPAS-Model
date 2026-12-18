@@ -217,8 +217,8 @@
      radt    = dt_radtsw / 60.  ! second -> minute
      xt24 = mod(xtime_m + radt*0.5, 1440.)
      do i = its,ite
-        xlat(i)  = latCell(i) / degrad
-        xlong(i) = lonCell(i) / degrad
+        xlat(i)  = latCell(i) / degrad ! radians -> degree
+        xlong(i) = lonCell(i) / degrad ! radians -> degree
         hrang(i) = 15. *((gmt + xt24/60. + xlong(i)/15.) - 12.) * degrad
      enddo
 

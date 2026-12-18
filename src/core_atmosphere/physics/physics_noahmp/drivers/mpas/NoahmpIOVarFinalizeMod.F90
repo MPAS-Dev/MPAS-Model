@@ -32,9 +32,9 @@ contains
 
     ! Input variables
     if ( allocated (NoahmpIO%coszen)    ) deallocate ( NoahmpIO%coszen              ) ! cosine zenith angle
-    if ( allocated (NoahmpIO%xlat)      ) deallocate ( NoahmpIO%xlat                ) ! latitude [radians]
-    if ( allocated (NoahmpIO%dx)        ) deallocate ( NoahmpIO%dx                  ) ! latitude [radians]
-    if ( allocated (NoahmpIO%dy)        ) deallocate ( NoahmpIO%dy                  ) ! latitude [radians]
+    if ( allocated (NoahmpIO%xlat)      ) deallocate ( NoahmpIO%xlat                ) ! latitude [degree]
+    if ( allocated (NoahmpIO%dx)        ) deallocate ( NoahmpIO%dx                  ) ! latitude [m]
+    if ( allocated (NoahmpIO%dy)        ) deallocate ( NoahmpIO%dy                  ) ! latitude [m]
     if ( allocated (NoahmpIO%dzs)       ) deallocate ( NoahmpIO%dzs                 ) ! thickness of soil layers [m]
     if ( allocated (NoahmpIO%zsoil)     ) deallocate ( NoahmpIO%zsoil               ) ! depth to soil interfaces [m]
     if ( allocated (NoahmpIO%ivgtyp)    ) deallocate ( NoahmpIO%ivgtyp              ) ! vegetation type
@@ -247,7 +247,7 @@ contains
     if ( allocated (NoahmpIO%znt)        ) deallocate ( NoahmpIO%znt                ) ! roughness length output to WRF
     if ( allocated (NoahmpIO%qtdrain)    ) deallocate ( NoahmpIO%qtdrain            ) ! tile drainage (mm)
     if ( allocated (NoahmpIO%td_fraction)) deallocate ( NoahmpIO%td_fraction        ) ! tile drainage fraction
-    if ( allocated (NoahmpIO%xlong)      ) deallocate ( NoahmpIO%xlong              ) ! longitude
+    if ( allocated (NoahmpIO%xlong)      ) deallocate ( NoahmpIO%xlong              ) ! longitude [degree]
     if ( allocated (NoahmpIO%terrain)    ) deallocate ( NoahmpIO%terrain            ) ! terrain height
     if ( allocated (NoahmpIO%gvfmin)     ) deallocate ( NoahmpIO%gvfmin             ) ! annual minimum in vegetation fraction
     if ( allocated (NoahmpIO%gvfmax)     ) deallocate ( NoahmpIO%gvfmax             ) ! annual maximum in vegetation fraction
