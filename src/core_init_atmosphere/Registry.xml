@@ -20,6 +20,8 @@
                      description="A constant value of 2"/>
                 <dim name="THREE" definition="3"
                      description="A constant value of 3"/>
+                <dim name="FOUR" definition="4"
+                     description="A constant value of  4"/>
                 <dim name="vertexDegree"
                      description="The number of edges or cells that meet at vertices"/>
                 <dim name="FIFTEEN" definition="15"
@@ -44,6 +46,13 @@
                      description="The number of prescribed pressure levels in the climatological GOCART data set"/>
                 <dim name="nMonths" definition="namelist:config_months"
                      description="The number of months in a year"/>
+                <dim name="nCrops" definition="5"
+		     description="The number of crop types as input in the NOAH-MP land surface model"/>
+                <dim name="nUrbParam" definition="132"
+                     description="The number of urban parameters as input in the urban physics model"/>
+                <dim name="nMonHrs" definition="288"
+                     description="The number of month_hour for anthropogenic heat data"/>
+
         </dims>
 
 
@@ -207,9 +216,19 @@
                      description="The supersampling factor to be used for 30s terrain, soil category, and MODIS FPAR monthly vegetation fraction (case 7 only)"
                      possible_values="Positive integer values"/>
 
-                <nml_option name="config_noahmp_static" type="logical" default_value="true" in_defaults="false"
+                <nml_option name="config_noahmp_static" type="logical" default_value="false" in_defaults="true"
                      units="-"
                      description="Whether to process, read, and write static fields only required by Noah-MP"
+                     possible_values="true or false"/>
+
+                <nml_option name="config_urban_static" type="logical" default_value="false" in_defaults="true"
+                     units="-"
+                     description="Whether to process, read, and write static fields only required by urban physics"
+                     possible_values="true or false"/>
+		
+                <nml_option name="config_slucm_distributed_drag" type="logical" default_value="false" in_defaults="true"
+                     units="-"
+                     description="Whether to use spatially distributed surface drag data for SLUCM"
                      possible_values="true or false"/>
 
                 <nml_option name="config_use_spechumd"          type="logical"       default_value="false"
@@ -392,6 +411,7 @@
                 <package name="first_guess_field" description="3-d atmospheric or land-surface fields on first-guess levels"/>
                 <package name="microphysics_aerosols" description="Initialization of GOCART-based water- and ice-friendly aerosols for Thompson and TEMPO microphysics"/>
                 <package name="noahmp" description="Whether to process, read, and write static fields only required by Noah-MP"/>
+                <package name="urban" description="Whether to process, read, and write static fields only required by urban physics"/>
                 <package name="qc" description="Whether QC is available for inclusion in ICs and LBCs"/>
                 <package name="qr" description="Whether QR is available for inclusion in ICs and LBCs"/>
         </packages>
@@ -471,7 +491,25 @@
                         <var name="soilcl2" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
                         <var name="soilcl3" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
                         <var name="soilcl4" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
-                        <var name="var2d" packages="vertical_stage_in;met_stage_in"/>
+			<var name="croptype" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="fdepthxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="rechclim" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="eqzwt" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="riverbedxy" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="irfract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="sifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="mifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="fifract" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="planting" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="harvest" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="season_gdd" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="td_fraction" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="urb_param" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="frc_urb2d" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="lf_urb2d_s" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="z0_urb2d" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="ahe_urb2d" packages="gwd_stage_in;vertical_stage_in;met_stage_in"/>
+			<var name="var2d" packages="vertical_stage_in;met_stage_in"/>
                         <var name="con" packages="vertical_stage_in;met_stage_in"/>
                         <var name="oa1" packages="vertical_stage_in;met_stage_in"/>
                         <var name="oa2" packages="vertical_stage_in;met_stage_in"/>
@@ -573,7 +611,31 @@
                         <var name="soilcl1"/>
                         <var name="soilcl2"/>
                         <var name="soilcl3"/>
-                        <var name="soilcl4"/>
+			<var name="soilcl4"/>
+			<var name="croptype"/>
+			<var name="fdepthxy"/>
+			<var name="rechclim"/>
+			<var name="eqzwt"/>
+			<var name="riverbedxy"/>
+			<var name="irfract"/>
+			<var name="sifract"/>
+			<var name="mifract"/>
+			<var name="fifract"/>
+			<var name="planting"/>
+			<var name="harvest"/>
+			<var name="season_gdd"/>
+			<var name="td_fraction"/>
+                        <var name="frc_urb2d"/>
+                        <var name="lp_urb2d" packages="met_stage_out"/>
+                        <var name="lb_urb2d" packages="met_stage_out"/>
+                        <var name="hgt_urb2d" packages="met_stage_out"/>
+                        <var name="mh_urb2d" packages="met_stage_out"/>
+                        <var name="stdh_urb2d" packages="met_stage_out"/>
+                        <var name="lf_urb2d" packages="met_stage_out"/>
+                        <var name="lf_urb2d_s"/>
+                        <var name="z0_urb2d"/>
+                        <var name="ahe_urb2d"/>
+                        <var name="urb_param"/>
                         <var name="var2d" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
                         <var name="con" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
                         <var name="oa1" packages="gwd_stage_out;vertical_stage_out;met_stage_out"/>
@@ -885,7 +947,10 @@
                 <var name="iswater_lu" type="integer" dimensions="" units="unitless" default_value="16"
                      description="Index category for water"/>
 
-                <!-- SOIL COMPOSITION fields needed for the NOAH-MP land surface scheme -->
+                <var name="isurban_lu" type="integer" dimensions="" units="unitless" default_value="13"
+                     description="Index category for urban"/>
+
+                <!-- Some special input static fields needed for the NOAH-MP land surface scheme -->
                 <var name="soilcomp" type="real" dimensions="nSoilComps nCells" units="percent"
                      description="soil composition needed as input in the NOAH-MP land surface model"
                      packages="noahmp"/>
@@ -905,6 +970,103 @@
                 <var name="soilcl4" type="real" dimensions="nCells" units="unitless"
                      description="soil texture class level 4 needed as input for the NOAH-MP land surface model"
                      packages="noahmp"/>
+
+                <var name="croptype" type="real" dimensions="nCrops nCells" units="unitless"
+                     description="fraction of ncrop types needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+
+		<var name="fdepthxy" type="real" dimensions="nCells" units="m"
+                     description="f factor for MMF groundwater needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+
+		<var name="rechclim" type="real" dimensions="nCells" units="mm"
+                     description="recharge climatology for MMF groundwater needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+
+		<var name="eqzwt" type="real" dimensions="nCells" units="m"
+                     description="climatology water table for MMF groundwater needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+
+		<var name="riverbedxy" type="real" dimensions="nCells" units="m"
+                     description="riverbed elevation for MMF groundwater needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="irfract" type="real" dimensions="nCells" units="fraction"
+                     description="total irrigation fraction needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="sifract" type="real" dimensions="nCells" units="fraction"
+                     description="sprinkler irrigation fraction needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="mifract" type="real" dimensions="nCells" units="fraction"
+                     description="micro irrigation fraction needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="fifract" type="real" dimensions="nCells" units="fraction"
+                     description="flood irrigation fraction needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="planting" type="real" dimensions="nCells" units="day"
+                     description="planting date needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="harvest" type="real" dimensions="nCells" units="day"
+                     description="harvest date needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="season_gdd" type="real" dimensions="nCells" units="K"
+                     description="seasonal growing degree day needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+                        
+                <var name="td_fraction" type="real" dimensions="nCells" units="fraction"
+                     description="tile drainage fraction needed as input for the NOAH-MP land surface model"
+                     packages="noahmp"/>
+
+	        <!-- Some special input static fields for urban physics scheme -->
+                <var name="frc_urb2d" type="real" dimensions="nCells" units="unitless"
+                     description="urban fraction as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="lp_urb2d" type="real" dimensions="nCells" units="m"
+                     description="urban plan area length as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="lb_urb2d" type="real" dimensions="nCells" units="m"
+                     description="urban building length as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="hgt_urb2d" type="real" dimensions="nCells" units="m"
+                     description="urban building height as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="urb_param" type="real" dimensions="nUrbParam nCells" units="unitless"
+                     description="urban parameter matrix as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="mh_urb2d" type="real" dimensions="nCells" units="m"
+                     description="urban mean building height as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="stdh_urb2d" type="real" dimensions="nCells" units="m"
+                     description="standard deviation of urban building height as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="lf_urb2d" type="real" dimensions="FOUR nCells" units="unitless"
+                     description="urban frontal area index as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="lf_urb2d_s" type="real" dimensions="nCells" units="unitless"
+                     description="urban mean frontal area index as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="z0_urb2d" type="real" dimensions="nCells" units="m"
+                     description="urban roughness length as input in urban canopy model"
+                     packages="urban"/>
+
+                <var name="ahe_urb2d" type="real" dimensions="nMonHrs nCells" units="W m^-2"
+                     description="anthropogenic heat emission as input in urban canopy model"
+                     packages="urban"/>
 
                 <!-- GWDO fields -->
                 <var name="var2d" type="real" dimensions="nCells" units="m"

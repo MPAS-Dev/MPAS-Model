@@ -89,8 +89,13 @@
  ! use module level variables for now...
  !
  integer (kind=I8KIND), dimension(:), pointer :: ter_integer
+ integer (kind=I8KIND), dimension(:), pointer :: surfvar_integer
+ integer (kind=I8KIND), dimension(:,:), pointer :: surfvar3d_integer
  integer (kind=I8KIND), dimension(:,:), pointer :: soilcomp_int
- real (kind=RKIND) :: soilcomp_msgval = 255.0_RKIND   ! Modified later based on index file for soilcomp
+ integer (kind=I8KIND), dimension(:,:), pointer :: croptype_int
+ real (kind=RKIND) :: soilcomp_msgval = 255.0_RKIND    ! Modified later based on index file for soilcomp
+ real (kind=RKIND) :: noahmpdata_msgval = -999.0_RKIND ! Modified later based on index file
+ real (kind=RKIND) :: surfvar_msgval = -999.0_RKIND    ! Modified later based on index file
  integer, dimension(:), pointer :: lu_index
  integer, dimension(:), pointer :: soilcat_top
  integer, dimension(:), pointer :: nhs
@@ -127,6 +132,7 @@
  character(len=StrKIND), pointer :: config_albedo_data
  character(len=StrKIND), pointer :: config_maxsnowalbedo_data
  logical, pointer :: config_noahmp_static
+ logical, pointer :: config_urban_static
  character(len=StrKIND), pointer :: config_soilcat_data
  character(len=StrKIND+1) :: geog_data_path      ! same as config_geog_data_path, but guaranteed to have a trailing slash
  character(len=StrKIND+1) :: geog_sub_path       ! subdirectory names in config_geog_data_path, with trailing slash
@@ -153,7 +159,7 @@
  real(kind=RKIND),dimension(:,:),allocatable  :: maxsnowalb
  real(kind=RKIND),dimension(:,:,:),allocatable:: vegfra
 
- integer, pointer :: isice_lu, iswater_lu
+ integer, pointer :: isice_lu, iswater_lu, isurban_lu
  integer :: iswater_soil
  integer, pointer :: nCells, nCellsSolve, nEdges, nVertices, maxEdges
  logical, pointer :: on_a_sphere
@@ -225,6 +231,7 @@
  call mpas_pool_get_config(configs, 'config_lu_supersample_factor', supersample_fac_lu)
  call mpas_pool_get_config(configs, 'config_30s_supersample_factor', supersample_fac_30s)
  call mpas_pool_get_config(configs, 'config_noahmp_static', config_noahmp_static)
+ call mpas_pool_get_config(configs, 'config_urban_static', config_urban_static)
 
  write(geog_data_path, '(a)') config_geog_data_path
  i = len_trim(geog_data_path)
@@ -269,6 +276,7 @@
  call mpas_pool_get_array(mesh, 'mminlu', mminlu)
  call mpas_pool_get_array(mesh, 'isice_lu', isice_lu)
  call mpas_pool_get_array(mesh, 'iswater_lu', iswater_lu)
+ call mpas_pool_get_array(mesh, 'isurban_lu', isurban_lu)
  call mpas_pool_get_array(mesh, 'soilcat_top', soilcat_top)
  call mpas_pool_get_array(mesh, 'landmask', landmask)
  call mpas_pool_get_array(mesh, 'snoalb', snoalb)
@@ -356,6 +364,8 @@
        write(mminlu,'(a)') 'USGS'
     case('MODIFIED_IGBP_MODIS_NOAH', 'MODIFIED_IGBP_MODIS_NOAH_15s')
        write(mminlu,'(a)') 'MODIFIED_IGBP_MODIS_NOAH'
+    case('MODIS_CGLC_LCZ')
+       write(mminlu,'(a)') 'MODIFIED_IGBP_MODIS_NOAH'
     case default
          call mpas_log_write('*****************************************************************', messageType=MPAS_LOG_ERR)
          call mpas_log_write('Invalid land use dataset '''//trim(config_landuse_data) &
@@ -404,6 +414,9 @@
     case('MODIFIED_IGBP_MODIS_NOAH_15s')
        call mpas_log_write('Using 20-class MODIS 15-arc-second land cover dataset')
        geog_sub_path = 'modis_landuse_20class_15s/'
+    case('MODIS_CGLC_LCZ')
+       call mpas_log_write('Using 61-class MODIS-CGLC-LCZ 30-arc-second land cover dataset')
+       geog_sub_path = 'CGLC_MODIS_LCZ_global/'
     case default
        call mpas_log_write('*****************************************************************', messageType=MPAS_LOG_ERR)
        call mpas_log_write('Invalid land use dataset '''//trim(config_landuse_data) &
@@ -416,7 +429,7 @@
 
  call mpas_log_write('--- start interpolate LU_INDEX')
  call interp_landuse(mesh, tree, trim(geog_data_path)//trim(geog_sub_path), isice_lu, iswater_lu, &
-                     supersample_fac=supersample_fac_lu)
+                     isurban_lu, supersample_fac=supersample_fac_lu)
  call mpas_log_write('--- end interpolate LU_INDEX')
 
 !
@@ -1248,8 +1261,192 @@
                              supersample_fac=supersample_fac_30s)
     call mpas_log_write('--- end interpolate SOILCL4')
 
- end if
+    !  
+    ! Interpolate CROPTYPE
+    !
+    geog_sub_path = 'crop/croptype/'
 
+    call mpas_log_write('--- start interpolate CROPTYPE')
+    call interp_croptype(mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                         supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate CROPTYPE')
+
+    !
+    ! Interpolate FDEPTHXY
+    !
+    geog_sub_path = 'groundwater/f/'
+
+    call mpas_log_write('--- start interpolate FDEPTHXY')
+    call interp_surf2D_cont('fdepthxy', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate FDEPTHXY')
+
+    !
+    ! Interpolate RECHCLIM
+    !
+    geog_sub_path = 'groundwater/recharge/'
+
+    call mpas_log_write('--- start interpolate RECHCLIM')
+    call interp_surf2D_cont('rechclim', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate RECHCLIM')
+
+    !
+    ! Interpolate EQZWT
+    !
+    geog_sub_path = 'groundwater/wtd/'
+
+    call mpas_log_write('--- start interpolate EQZWT')
+    call interp_surf2D_cont('eqzwt', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate EQZWT')
+
+    !
+    ! Interpolate RIVERBEDXY
+    !
+    geog_sub_path = 'groundwater/riverbed/'
+
+    call mpas_log_write('--- start interpolate RIVERBEDXY')
+    call interp_surf2D_cont('riverbedxy', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate RIVERBEDXY')
+
+    !
+    ! Interpolate IRFRACT
+    !
+    geog_sub_path = 'crop/irrigation_map/'
+
+    call mpas_log_write('--- start interpolate IRFRACT')
+    call interp_surf2D_nosf('irfract', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate IRFRACT')
+
+    !
+    ! Interpolate SIFRACT
+    !
+    geog_sub_path = 'crop/sprinkler_fra/'
+
+    call mpas_log_write('--- start interpolate SIFRACT')
+    call interp_surf2D_cont('sifract', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate SIFRACT')
+
+    !
+    ! Interpolate MIFRACT
+    !
+    geog_sub_path = 'crop/micro_fra/'
+
+    call mpas_log_write('--- start interpolate MIFRACT')
+    call interp_surf2D_cont('mifract', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate MIFRACT')
+
+    !
+    ! Interpolate FIFRACT
+    !
+    geog_sub_path = 'crop/flood_fra/'
+
+    call mpas_log_write('--- start interpolate FIFRACT')
+    call interp_surf2D_cont('fifract', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate FIFRACT')
+
+
+    !
+    ! Interpolate PLANTING
+    !
+    geog_sub_path = 'crop/crop_planting/'
+
+    call mpas_log_write('--- start interpolate PLANTING')
+    call interp_surf2D_nosf('planting', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate PLANTING')
+
+    !
+    ! Interpolate HARVEST
+    !
+    geog_sub_path = 'crop/crop_harvest/'
+
+    call mpas_log_write('--- start interpolate HARVEST')
+    call interp_surf2D_nosf('harvest', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate HARVEST')
+
+    !
+    ! Interpolate SEASON_GDD
+    !
+    geog_sub_path = 'crop/crop_gdd/'
+
+    call mpas_log_write('--- start interpolate SEASON_GDD')
+    call interp_surf2D_nosf('season_gdd', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate SEASON_GDD')
+
+    !
+    ! Interpolate TD_FRACTION
+    !
+    geog_sub_path = 'crop/drainage_map/'
+
+    call mpas_log_write('--- start interpolate TD_FRACTION')
+    call interp_surf2D_nosf('td_fraction', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate TD_FRACTION')
+
+ endif
+
+ if (config_urban_static) then
+
+    !
+    ! Interpolate FRC_URB2D
+    !
+    geog_sub_path = 'urbfrac_gaia2020_30s/'
+
+    call mpas_log_write('--- start interpolate FRC_URB2D')
+    call interp_surf2D_cont_nomv('frc_urb2d', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate FRC_URB2D')
+
+    !
+    ! Interpolate LF_URB2D_S
+    !
+    geog_sub_path = 'slucm/urban_params/2010/lambda_f/'
+
+    call mpas_log_write('--- start interpolate LF_URB2D_S')
+    call interp_surf2D_cont('lf_urb2d_s', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate LF_URB2D_S')
+
+    !
+    ! Interpolate Z0_URB2D
+    !
+    geog_sub_path = 'slucm/urban_params/2010/z_0/'
+
+    call mpas_log_write('--- start interpolate Z0_URB2D')
+    call interp_surf2D_cont('z0_urb2d', mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate Z0_URB2D')
+
+    !
+    ! Interpolate AHE_URB2D
+    !
+    geog_sub_path = 'slucm/AHE_2010s/3_bytes/'
+
+    call mpas_log_write('--- start interpolate AHE_URB2D')
+    call interp_surf3D_cont('ahe_urb2d', 288, mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate AHE_URB2D')
+
+    !
+    ! Interpolate URB_PARAM
+    !
+    geog_sub_path = 'gloucp2020_30s/'
+
+    call mpas_log_write('--- start interpolate URB_PARAM')
+    call interp_surf3D_cont('urb_param', 132, mesh, tree, trim(geog_data_path)//trim(geog_sub_path), &
+                             supersample_fac=supersample_fac_30s)
+    call mpas_log_write('--- end interpolate URB_PARAM')
+
+ endif
 !
 ! Deallocate and free the KD Tree
 !
@@ -1291,7 +1488,8 @@
  !> sub-pixels.
  !
  !-----------------------------------------------------------------------
- subroutine init_atm_map_static_data(mesh, mgr, kdtree, interp_criteria, accumulation_method, supersample_fac)
+ subroutine init_atm_map_static_data(mesh, mgr, kdtree, interp_criteria, &
+                                     accumulation_method, supersample_fac,allow_missing_tiles)
 
     implicit none
 
@@ -1302,6 +1500,8 @@
     procedure (interp_criteria_function) :: interp_criteria
     procedure (interp_accumulation_function) :: accumulation_method
     integer, intent(in), optional :: supersample_fac
+    logical, intent(in), optional :: allow_missing_tiles
+    logical :: allow_missing_tiles_lcl
 
     ! Local variables
     integer, pointer :: nCells
@@ -1335,6 +1535,9 @@
     type (mpas_kd_type), pointer :: res
 
     integer :: ierr
+
+    allow_missing_tiles_lcl = .false.
+    if (present(allow_missing_tiles)) allow_missing_tiles_lcl = allow_missing_tiles
 
     call mpas_pool_get_dimension(mesh, 'nCells', nCells)
     call mpas_pool_get_dimension(mesh, 'nCellsSolve', nCellsSolve)
@@ -1380,13 +1583,17 @@
         !
         if (interp_criteria(iCell)) then
             tile => null()
-            ierr = mgr % get_tile(latCell(iCell), lonCell(iCell), tile)
+            ierr = mgr % get_tile(latCell(iCell), lonCell(iCell), tile, allow_missing=allow_missing_tiles_lcl)
             if (ierr /= 0 .or. .not. associated(tile)) then
-                call mpas_log_write('Could not get tile that contained cell $i', intArgs=(/iCell/), messageType=MPAS_LOG_ERR)
-                return
-            end if
+               if (allow_missing_tiles_lcl) then
+                  cycle
+               else
+                  call mpas_log_write('Could not get tile that contained cell $i', intArgs=(/iCell/), messageType=MPAS_LOG_ERR)
+                  return
+               endif
+            endif
             ierr = mgr % push_tile(tile)
-        end if
+        endif
 
         !
         ! Process each tile by removing it from the stack. Determine the closest cell center to each tile
@@ -1453,7 +1660,12 @@
             ! to this process' compute cells, so add them to the stack.
             !
             if (.not. all_pixels_mapped_to_halo_cells) then
-                ierr = mgr % push_neighbors(tile)
+                ierr = mgr % push_neighbors(tile,allow_missing=allow_missing_tiles_lcl)
+                if (ierr /= 0) then
+                   call mpas_log_write('Error getting neighboring geotile', &
+                                        messageType=MPAS_LOG_ERR)
+                   return
+                end if
             end if
         end do
     end do
@@ -1513,6 +1725,58 @@
 
  end subroutine terrain_interp_accumulation
 
+ !***********************************************************************
+ !
+ !  routine surfvar_interp_accumulation
+ !
+ !> \brief   Accumulate surface dataset values
+ !> \author  Cenlin He
+ !> \date    15 Sep 2026
+ !> \details
+ !> This routine accumulates surface variable values for the init_atm_map_static_data unified
+ !> function.
+ !
+ !-----------------------------------------------------------------------
+ subroutine surfvar_interp_accumulation(iCell, pixel)
+
+     integer, intent(in) ::iCell
+     integer (kind=I8KIND), dimension(:), intent(in) :: pixel
+
+     if (landmask(iCell) == 0) return
+
+     if (pixel(1) /= surfvar_msgval) then
+        surfvar_integer(iCell) = surfvar_integer(iCell) + int(pixel(1), kind=I8KIND)
+        nhs(iCell) = nhs(iCell) + 1
+     end if
+
+ end subroutine surfvar_interp_accumulation
+
+ !***********************************************************************
+ !
+ !  routine surfvar3d_interp_accumulation
+ !
+ !> \brief   Accumulate 3-D surface dataset values
+ !> \author  Cenlin He
+ !> \date    18 Oct 2026
+ !> \details
+ !> This routine accumulates surface variable values for the init_atm_map_static_data unified
+ !> function.
+ !
+ !-----------------------------------------------------------------------
+ subroutine surfvar3d_interp_accumulation(iCell, pixel)
+
+     integer, intent(in) ::iCell
+     integer (kind=I8KIND), dimension(:), intent(in) :: pixel
+
+     if (landmask(iCell) == 0) return
+
+     !if (pixel(1) /= surfvar_msgval) then
+     if (any(pixel(:) /= surfvar_msgval)) then ! Accept the column if at least one layer is valid
+        surfvar3d_integer(:,iCell) = surfvar3d_integer(:,iCell) + int(pixel(:), kind=I8KIND)
+        nhs(iCell) = nhs(iCell) + 1
+     end if
+
+ end subroutine surfvar3d_interp_accumulation
 
  !***********************************************************************
  !
@@ -1539,6 +1803,32 @@
      end if
 
  end subroutine soilcomp_interp_accumulation
+
+ !***********************************************************************
+ !
+ !  routine croptype_interp_accumulation
+ !
+ !> \brief  Accumulate croptype dataset values
+ !> \author Cenlin He      
+ !> \date   14 Sep 2026
+ !> \details
+ !> This routine accumulates croptype values for the init_atm_map_static_data
+ !> routine.
+ !
+ !-----------------------------------------------------------------------
+ subroutine croptype_interp_accumulation(iCell, pixel)
+
+     integer, intent(in) ::iCell
+     integer (kind=I8KIND), dimension(:), intent(in) :: pixel
+
+     if (landmask(iCell) == 0) return
+
+     if (pixel(1) /= noahmpdata_msgval) then
+         croptype_int(:,iCell) = croptype_int(:,iCell) + int(pixel(:), kind=I8KIND)
+         nhs(iCell) = nhs(iCell) + 1
+     end if
+       
+ end subroutine croptype_interp_accumulation
 
 
  !***********************************************************************
@@ -1618,6 +1908,358 @@
     end if
 
  end subroutine interp_terrain
+
+ !***********************************************************************
+ !
+ !  routine interp_surf2D_cont
+ !                   
+ !> \brief   Interpolate continous (not categorical) 2-D (lat-lon) surface variable
+ !> \author  Cenlin He
+ !> \date    15 Sep 2026
+ !> \details
+ !> Interpolate 2-D surface variable by using the init_atm_map_static_data routine and
+ !> accumulating pixel values into cells using surfvar_interp_accumulation.
+ !> mesh, should be a mpas_pool that contains specific vars and the nCells dimension. kdtree
+ !> should be a initialized kdtree of (xCell, yCell, zCell), and geog_data_path
+ !> should be the path to the specific surface variable dataset.
+ !
+ !-----------------------------------------------------------------------
+ subroutine interp_surf2D_cont(fieldname, mesh, kdtree, geog_data_path, supersample_fac)
+       
+    implicit none
+       
+    ! Input variables
+    character (len=*), intent(in) :: fieldname
+    type (mpas_pool_type), intent(inout) :: mesh
+    type (mpas_kd_type), pointer, intent(in) :: kdtree
+    character (len=*), intent(in) :: geog_data_path
+    integer, intent(in), optional :: supersample_fac
+
+    ! Local variables
+    type (mpas_geotile_mgr_type) :: mgr
+    integer, pointer :: nCells
+
+    real (kind=RKIND), dimension(:), pointer :: surfvar2D
+    real (kind=RKIND), pointer :: missing_value
+    real (kind=RKIND), pointer :: scalefactor
+
+    integer :: iCell
+    integer :: ierr
+
+    ierr = mgr % init(trim(geog_data_path))
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred initializing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+    call mpas_pool_get_dimension(mesh, 'nCells', nCells)
+    call mpas_pool_get_array(mesh, trim(fieldname), surfvar2D)
+    call mpas_pool_get_config(mgr % pool, 'scale_factor', scalefactor)
+    call mpas_pool_get_config(mgr % pool, 'missing_value', missing_value)
+
+    surfvar_msgval = missing_value
+
+    ! These NCAR WPS SLUCM datasets store missing pixels as unsigned
+    ! 32-bit integers with all bits set. Their index files give
+    ! the scaled missing value, but accumulation uses raw pixels.
+    if (trim(fieldname) == 'lf_urb2d_s' .or. &
+       trim(fieldname) == 'z0_urb2d') then
+       ! NCAR index: missing_value=4294967.295, scale_factor=0.001.
+       ! Raw missing value is 4294967295 (unsigned 32-bit all ones).
+       ! The current read_geogrid.c decodes this bit pattern as -1.
+       !surfvar_msgval = real(4294967295_I8KIND, kind=RKIND)
+       surfvar_msgval = -1.0_RKIND
+    endif
+
+    allocate(surfvar_integer(nCells))
+    allocate(nhs(nCells))
+
+    !
+    ! Store tile values as a I8KIND integer temporarily to avoid floating
+    ! point round off differences and to have +/- 9.22x10^18 range of representative
+    ! values. For example, a 120 km mesh with a 1 meter data set with 6 decimal of
+    ! precision will allow for values of 180x10^12.
+    !
+    surfvar2D(:) = 0.0
+    surfvar_integer(:) = 0
+    nhs(:) = 0
+
+    call init_atm_map_static_data(mesh, mgr, kdtree, continuous_interp_criteria, &
+                                  surfvar_interp_accumulation, supersample_fac=supersample_fac, &
+                                  allow_missing_tiles=.true.)
+
+    do iCell = 1, nCells
+       if (nhs(iCell) > 0) then
+         surfvar2D(iCell) = real(real(surfvar_integer(iCell), kind=R8KIND) / real(nhs(iCell), kind=R8KIND), kind=RKIND)
+         surfvar2D(iCell) = surfvar2D(iCell) * scalefactor
+       endif
+    enddo
+
+    deallocate(surfvar_integer)
+    deallocate(nhs)
+
+    ierr = mgr % finalize()
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred finalizing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+ end subroutine interp_surf2D_cont
+
+ !***********************************************************************
+ !
+ !  routine interp_surf2D_cont_nomv
+ !                   
+ !> \brief   Interpolate continous 2-D (lat-lon) surface variable w/o missing value in index file
+ !> \author  Cenlin He
+ !> \date    18 Oct 2026     
+ !> \details
+ !> Interpolate 2-D surface variable by using the init_atm_map_static_data routine and
+ !> accumulating pixel values into cells using surfvar_interp_accumulation.
+ !> mesh, should be a mpas_pool that contains specific vars and the nCells dimension. kdtree
+ !> should be a initialized kdtree of (xCell, yCell, zCell), and geog_data_path
+ !> should be the path to the specific surface variable dataset.
+ !
+ !-----------------------------------------------------------------------
+ subroutine interp_surf2D_cont_nomv(fieldname, mesh, kdtree, geog_data_path, supersample_fac)
+       
+    implicit none
+
+    ! Input variables
+    character (len=*), intent(in) :: fieldname
+    type (mpas_pool_type), intent(inout) :: mesh
+    type (mpas_kd_type), pointer, intent(in) :: kdtree
+    character (len=*), intent(in) :: geog_data_path
+    integer, intent(in), optional :: supersample_fac
+
+    ! Local variables        
+    type (mpas_geotile_mgr_type) :: mgr
+    integer, pointer :: nCells 
+
+    real (kind=RKIND), dimension(:), pointer :: surfvar2D
+!    real (kind=RKIND), pointer :: missing_value
+    real (kind=RKIND), pointer :: scalefactor
+
+    integer :: iCell
+    integer :: ierr
+
+    ierr = mgr % init(trim(geog_data_path))
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred initializing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+    call mpas_pool_get_dimension(mesh, 'nCells', nCells)
+    call mpas_pool_get_array(mesh, trim(fieldname), surfvar2D)
+    call mpas_pool_get_config(mgr % pool, 'scale_factor', scalefactor)
+!    call mpas_pool_get_config(mgr % pool, 'missing_value', missing_value)
+
+!    surfvar_msgval = missing_value
+
+    allocate(surfvar_integer(nCells))
+    allocate(nhs(nCells))
+
+    !
+    ! Store tile values as a I8KIND integer temporarily to avoid floating
+    ! point round off differences and to have +/- 9.22x10^18 range of representative
+    ! values. For example, a 120 km mesh with a 1 meter data set with 6 decimal of
+    ! precision will allow for values of 180x10^12.
+    !
+    surfvar2D(:) = 0.0
+    surfvar_integer(:) = 0
+    nhs(:) = 0
+
+    call init_atm_map_static_data(mesh, mgr, kdtree, continuous_interp_criteria, &
+                                  surfvar_interp_accumulation, supersample_fac=supersample_fac, &
+                                  allow_missing_tiles=.true.)
+
+    do iCell = 1, nCells
+       if (nhs(iCell) > 0) then
+         surfvar2D(iCell) = real(real(surfvar_integer(iCell), kind=R8KIND) / real(nhs(iCell), kind=R8KIND), kind=RKIND)
+         surfvar2D(iCell) = surfvar2D(iCell) * scalefactor
+       endif
+    enddo
+
+    deallocate(surfvar_integer)
+    deallocate(nhs)
+
+    ierr = mgr % finalize()
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred finalizing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+ end subroutine interp_surf2D_cont_nomv
+
+ !***********************************************************************
+ !     
+ !  routine interp_surf2D_nosf
+ !                   
+ !> \brief   Interpolate continous 2-D (lat-lon) surface variable w/o scale factor in index file
+ !> \author  Cenlin He
+ !> \date    15 Sep 2026
+ !> \details
+ !> Interpolate 2-D surface variable by using the init_atm_map_static_data routine and
+ !> accumulating pixel values into cells using surfvar_interp_accumulation.
+ !> mesh, should be a mpas_pool that contains specific vars and the nCells dimension. kdtree
+ !> should be a initialized kdtree of (xCell, yCell, zCell), and geog_data_path
+ !> should be the path to the specific surface variable dataset.
+ !
+ !-----------------------------------------------------------------------
+ subroutine interp_surf2D_nosf(fieldname, mesh, kdtree, geog_data_path, supersample_fac)
+       
+    implicit none
+       
+    ! Input variables
+    character (len=*), intent(in) :: fieldname
+    type (mpas_pool_type), intent(inout) :: mesh
+    type (mpas_kd_type), pointer, intent(in) :: kdtree
+    character (len=*), intent(in) :: geog_data_path
+    integer, intent(in), optional :: supersample_fac
+        
+    ! Local variables
+    type (mpas_geotile_mgr_type) :: mgr
+    integer, pointer :: nCells
+     
+    real (kind=RKIND), dimension(:), pointer :: surfvar2D
+    real (kind=RKIND), pointer :: missing_value
+
+    integer :: iCell
+    integer :: ierr
+
+    ierr = mgr % init(trim(geog_data_path))
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred initializing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+    call mpas_pool_get_dimension(mesh, 'nCells', nCells)
+    call mpas_pool_get_array(mesh, trim(fieldname), surfvar2D)
+    call mpas_pool_get_config(mgr % pool, 'missing_value', missing_value)
+
+    surfvar_msgval = missing_value
+
+    allocate(surfvar_integer(nCells))
+    allocate(nhs(nCells))
+
+    !
+    ! Store tile values as a I8KIND integer temporarily to avoid floating
+    ! point round off differences and to have +/- 9.22x10^18 range of representative
+    ! values. For example, a 120 km mesh with a 1 meter data set with 6 decimal of
+    ! precision will allow for values of 180x10^12.
+    !
+    surfvar2D(:) = 0.0
+    surfvar_integer(:) = 0
+    nhs(:) = 0
+
+    call init_atm_map_static_data(mesh, mgr, kdtree, continuous_interp_criteria, &
+                                  surfvar_interp_accumulation, supersample_fac=supersample_fac, &
+                                  allow_missing_tiles=.true.)
+
+    do iCell = 1, nCells
+       if (nhs(iCell) > 0) then
+         surfvar2D(iCell) = real(real(surfvar_integer(iCell), kind=R8KIND) / real(nhs(iCell), kind=R8KIND), kind=RKIND)
+       endif
+    enddo
+
+    deallocate(surfvar_integer)
+    deallocate(nhs)
+
+    ierr = mgr % finalize()
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred finalizing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+ end subroutine interp_surf2D_nosf
+
+ !***********************************************************************
+ !
+ !  routine interp_surf3D_cont
+ !                   
+ !> \brief   Interpolate continous 3-D (lat-lon-zdim) surface variable
+ !> \author  Cenlin He
+ !> \date    18 Oct 2026
+ !> \details
+ !> Interpolate 3-D surface variable by using the init_atm_map_static_data routine and
+ !> accumulating pixel values into cells using surfvar_interp_accumulation.
+ !> mesh, should be a mpas_pool that contains specific vars and the nCells dimension. kdtree
+ !> should be a initialized kdtree of (xCell, yCell, zCell), and geog_data_path
+ !> should be the path to the specific surface variable dataset.
+ !
+ !-----------------------------------------------------------------------
+ subroutine interp_surf3D_cont(fieldname, nzdims, mesh, kdtree, geog_data_path, supersample_fac)
+
+    implicit none
+       
+    ! Input variables
+    character (len=*), intent(in) :: fieldname
+    type (mpas_pool_type), intent(inout) :: mesh
+    type (mpas_kd_type), pointer, intent(in) :: kdtree
+    character (len=*), intent(in) :: geog_data_path
+    integer, intent(in), optional :: supersample_fac
+    integer, intent(in) :: nzdims
+
+    ! Local variables
+    type (mpas_geotile_mgr_type) :: mgr
+    integer, pointer :: nCells
+    integer :: ndims_z
+
+    real (kind=RKIND), dimension(:,:), pointer :: surfvar3D
+    real (kind=RKIND), pointer :: missing_value
+    real (kind=RKIND), pointer :: scalefactor
+
+    integer :: iCell
+    integer :: ierr
+
+    ierr = mgr % init(trim(geog_data_path))
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred initializing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+    call mpas_pool_get_dimension(mesh, 'nCells', nCells)
+    call mpas_pool_get_array(mesh, trim(fieldname), surfvar3D)
+    call mpas_pool_get_config(mgr % pool, 'scale_factor', scalefactor)
+    call mpas_pool_get_config(mgr % pool, 'missing_value', missing_value)
+
+    ndims_z = nzdims
+    surfvar_msgval = missing_value
+
+    allocate(surfvar3d_integer(ndims_z,nCells))
+    allocate(nhs(nCells))
+
+    !
+    ! Store tile values as a I8KIND integer temporarily to avoid floating
+    ! point round off differences and to have +/- 9.22x10^18 range of representative
+    ! values. For example, a 120 km mesh with a 1 meter data set with 6 decimal of
+    ! precision will allow for values of 180x10^12.
+    !
+    surfvar3D(:,:) = 0.0
+    surfvar3d_integer(:,:) = 0
+    nhs(:) = 0
+
+    call init_atm_map_static_data(mesh, mgr, kdtree, continuous_interp_criteria, &
+                                  surfvar3d_interp_accumulation, supersample_fac=supersample_fac, &
+                                  allow_missing_tiles=.true.)
+
+    do iCell = 1, nCells
+       if (nhs(iCell) > 0) then
+         surfvar3D(:,iCell) = real(real(surfvar3d_integer(:,iCell), kind=R8KIND) / real(nhs(iCell), kind=R8KIND), kind=RKIND)
+         surfvar3D(:,iCell) = surfvar3D(:,iCell) * scalefactor
+       endif
+    enddo
+
+    deallocate(surfvar3d_integer)
+    deallocate(nhs)
+
+    ierr = mgr % finalize()
+    if (ierr /= 0) then
+        call mpas_log_write("Error occurred finalizing interpolation for "//trim(geog_data_path), messageType=MPAS_LOG_CRIT)
+        return ! Program execution should not reach this statement since the preceding message is a critical error
+    end if
+
+ end subroutine interp_surf3D_cont
 
  !***********************************************************************
  !
@@ -1717,6 +2359,105 @@
 
  end subroutine interp_soilcomp
 
+ !***********************************************************************
+ !
+ !  routine interp_croptype
+ !
+ !> \brief  Interpolate the croptype field for Noah-MP
+ !> \author Cenlin He
+ !> \date   14 Sep 2026 
+ !> \details
+ !> Interpolate croptype using the init_atm_map_static_data routine,
+ !> accumulating pixel values into cells using the croptype_interp_accumulation
+ !> method.
+ !>
+ !> The mesh argument is an mpas_pool that contains croptype as well as
+ !> the nCells dimension. kdtree is an initialized kdtree of (xCell, yCell, zCell),
+ !> and geog_data_path specifies the path to the croptype dataset.
+ !>
+ !> The supersample_fac argument specifies the supersampling factor to be
+ !> applied to the source dataset.
+ !
+ !-----------------------------------------------------------------------
+ subroutine interp_croptype(mesh, kdtree, geog_data_path, supersample_fac)
+
+    implicit none
+
+    ! Input variables
+    type (mpas_pool_type), intent(inout) :: mesh
+    type (mpas_kd_type), pointer, intent(in) :: kdtree
+    character (len=*), intent(in) :: geog_data_path
+    integer, intent(in), optional :: supersample_fac
+
+    ! Local variables
+    type (mpas_geotile_mgr_type) :: mgr
+    integer, pointer :: nCells, nCrops
+    real (kind=RKIND), pointer :: scalefactor
+    real (kind=RKIND), pointer :: missing_value
+
+    real (kind=RKIND), dimension(:,:), pointer :: croptype
+
+    integer :: iCell
+    integer :: ierr
+
+    ierr = mgr % init(trim(geog_data_path))
+    if (ierr /= 0) then
+        call mpas_log_write('Error occurred initializing interpolation for '//trim(geog_data_path), &
+                            messageType=MPAS_LOG_CRIT)
+
+        return ! Program execution should not reach this statement
+               ! since the preceding message is a critical error
+    end if
+
+    call mpas_pool_get_dimension(mesh, 'nCells', nCells)
+    call mpas_pool_get_dimension(mesh, 'nCrops', nCrops)
+    call mpas_pool_get_array(mesh, 'croptype', croptype)
+
+    call mpas_pool_get_config(mgr % pool, 'scale_factor', scalefactor)
+    call mpas_pool_get_config(mgr % pool, 'missing_value', missing_value)
+
+    noahmpdata_msgval = missing_value
+
+    allocate(croptype_int(nCrops,nCells))
+    allocate(nhs(nCells))
+
+    !
+    ! Store tile values as a I8KIND integer temporarily to avoid floating
+    ! point round off differences and to have +/- 9.22x10^18 range of representative
+    ! values. For example, a 120 km mesh with a 1 meter data set with 6 decimal of
+    ! precision will allow for values of 180x10^12.
+    !
+    croptype(:,:) = 0.0
+    croptype_int(:,:) = 0
+    nhs(:) = 0
+
+    call init_atm_map_static_data(mesh, mgr, kdtree, continuous_interp_criteria, &
+                                  croptype_interp_accumulation, &
+                                  supersample_fac=supersample_fac,&
+                                  allow_missing_tiles=.true.)
+
+    do iCell = 1, nCells
+       if (nhs(iCell) > 0) then
+           croptype(:,iCell) = real(real(croptype_int(:,iCell), kind=R8KIND) &
+                                    / real(nhs(iCell), kind=R8KIND), kind=RKIND)
+       end if
+    end do
+    croptype(:,:) = croptype(:,:) * scalefactor
+
+    deallocate(croptype_int)
+    deallocate(nhs)
+
+    ierr = mgr % finalize()
+    if (ierr /= 0) then
+        call mpas_log_write('Error occurred finalizing interpolation for '//trim(geog_data_path), &
+                            messageType=MPAS_LOG_CRIT)
+
+        return ! Program execution should not reach this statement
+               ! since the preceding message is a critical error
+    end if
+
+ end subroutine interp_croptype
+
 !--------------------------------------------------------------------------------------------------
 ! Categorical interpolations - Landuse and Soiltype
 !--------------------------------------------------------------------------------------------------
@@ -1792,7 +2533,7 @@
  !> that isice and iswater are in the dataset's index file.
  !
  !-----------------------------------------------------------------------
- subroutine interp_landuse(mesh, kdtree, geog_data_path, isice_lu, iswater_lu, supersample_fac)
+ subroutine interp_landuse(mesh, kdtree, geog_data_path, isice_lu, iswater_lu, isurban_lu, supersample_fac)
 
      implicit none
 
@@ -1802,6 +2543,7 @@
      character (len=*), intent(in) :: geog_data_path
      integer, intent(out) :: isice_lu
      integer, intent(out) :: iswater_lu
+     integer, intent(out) :: isurban_lu
      integer, intent(in), optional :: supersample_fac
 
      ! Local variables
@@ -1809,6 +2551,7 @@
      integer, pointer :: nCells
      integer, pointer :: isice_lu_ptr
      integer, pointer :: iswater_lu_ptr
+     integer, pointer :: isurban_lu_ptr
 
      real (kind=RKIND), pointer :: scalefactor
 
@@ -1828,9 +2571,11 @@
      call mpas_pool_get_config(mgr % pool, 'category_max', category_max)
      call mpas_pool_get_config(mgr % pool, 'isice', isice_lu_ptr)
      call mpas_pool_get_config(mgr % pool, 'iswater', iswater_lu_ptr)
+     call mpas_pool_get_config(mgr % pool, 'isurban', isurban_lu_ptr)
 
      isice_lu = isice_lu_ptr
      iswater_lu = iswater_lu_ptr
+     isurban_lu = isurban_lu_ptr
 
      allocate(ncat(category_min:category_max, nCells))
      ncat(:,:) = 0

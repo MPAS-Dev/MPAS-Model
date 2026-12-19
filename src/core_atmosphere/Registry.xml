@@ -474,6 +474,8 @@
                 <package name="bl_ysu_in" description="parameterization of YSU Planetary Boundary Layer."/>
                 <package name="bl_mynn_in" description="parameterization of MYNN Planetary Boundary Layer."/>
                 <package name="sf_noahmp_in" description="parameterization of NOAH-MP land surface scheme."/>
+                <package name="sf_urb_slucm_in" description="parameterization of single-layer urban canopy model."/>
+                <package name="sf_urban_in" description="parameterization of urban scheme."/>
 
                 <package name="iau" description="Incremental Analysis Update"/>
                 <package name="limited_area" description="Limited-area simulations, which have lateral boundaries"/>
@@ -595,6 +597,22 @@
 			<var name="soilcl2"/>
 			<var name="soilcl3"/>
 			<var name="soilcl4"/>
+			<var name="croptype"/>
+			<var name="fdepthxy"/>
+			<var name="rechclim"/>
+			<var name="eqzwt"/>
+			<var name="riverbedxy"/>
+			<var name="irfract"/>
+			<var name="sifract"/>
+			<var name="mifract"/>
+			<var name="fifract"/>
+			<var name="planting"/>
+			<var name="harvest"/>
+			<var name="season_gdd"/>
+			<var name="td_fraction"/>
+			<var name="lf_urb2d_s"/>
+			<var name="z0_urb2d"/>
+			<var name="ahe_urb2d"/>
 #endif
 
                 </stream>
@@ -644,6 +662,13 @@
 			<var name="smois"/>
 			<var name="tslb"/>
 			<var name="h_oml_initial"/>
+			<var name="frc_urb2d"/>
+			<var name="lp_urb2d"/>
+			<var name="lb_urb2d"/>
+			<var name="hgt_urb2d"/>
+			<var name="mh_urb2d"/>
+			<var name="stdh_urb2d"/>
+			<var name="lf_urb2d"/>
 #endif
 		</stream>
 
@@ -920,7 +945,20 @@
 			<var name="h_oml_initial"/>
 			<var name="hu_oml"/>
 			<var name="hv_oml"/>
+			<var name="frc_urb2d"/>
+			<var name="lp_urb2d"/>
+			<var name="lb_urb2d"/>
+			<var name="hgt_urb2d"/>
+			<var name="mh_urb2d"/>
+			<var name="stdh_urb2d"/>
+			<var name="lf_urb2d"/>
+			<var name="utype_urb2d"/>
+			<var name="xlat"/>
+			<var name="xlong"/>
+			<var name="hrang"/>
 			<var_struct name="diag_physics_noahmp"/>
+			<var_struct name="diag_physics_urban"/>
+			<var_struct name="diag_physics_slucm"/>
 #endif
 		</stream>
 
@@ -2298,10 +2336,10 @@
                      description="logical for turning on/off top-down, radiation_driven mixing"
                      possible_values=".true. to turn on top-down radiation_driven mixing; .false. otherwise"/>
 
-                <nml_option name="config_urban_physics" type="logical" default_value="false" in_defaults="false"
+                <nml_option name="config_urban_physics" type="integer" default_value="0" in_defaults="true"
                      units="-"
-                     description="logical for turn on/off the urban physics parameterization"
-                     possible_values=".true. to turn on the urban physics; .false. otherwise"/>
+                     description="option for urban physics parameterization"
+			possible_values=">0 to turn on the urban physics; 0 otherwise (no urban in MPAS currently)"/>
 
                 <nml_option name="config_n_microp" type="integer" default_value="1" in_defaults="false"
                      units="-"
@@ -4022,5 +4060,6 @@
 
 #ifdef DO_PHYSICS
 #include "physics/Registry_noahmp.xml"
+#include "physics/Registry_urban.xml"
 #endif
 </registry>

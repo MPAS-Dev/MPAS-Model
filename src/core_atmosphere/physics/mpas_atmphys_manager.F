@@ -28,6 +28,7 @@
  integer, public:: julday               !Initial Julian day.
  real(kind=RKIND), public:: curr_julday !Current Julian day (= 0.0 at 0Z on January 1st).
  real(kind=RKIND), public:: gmt         !Greenwich mean time hour of model start (hr)
+ real(kind=RKIND), public:: xtime_m     !minutes since simulation starts (min)
 
 !defines alarms for calling the long- and short-wave radiation codes, for calling the convec-
 !tion scheme:
@@ -178,7 +179,7 @@
  character(len=StrKIND)   :: timeStamp
  integer:: ierr
  real(kind=RKIND):: utc_s
- real(kind=RKIND):: xtime_m
+! real(kind=RKIND):: xtime_m
 
 !-----------------------------------------------------------------------------------------------------------------
 !call mpas_log_write('')
@@ -200,6 +201,7 @@
  call mpas_pool_get_config(domain%blocklist%configs,'config_deepsoiltemp_update',config_deepsoiltemp_update)
 
 !update the current julian day and current year:
+ xtime_m = xtime_s / 60.0
 
  currTime = mpas_get_clock_time(clock,MPAS_NOW,ierr)
  call mpas_get_time(curr_time=currTime,dateTimeString=timeStamp,YYYY=yr,MM=month,DD=day,H=h,M=m, &
@@ -404,6 +406,7 @@
  logical,pointer:: config_frac_seaice
  logical,pointer:: config_microp_re
 
+ integer,pointer:: config_urban_physics
 
  integer,pointer:: cam_dim1
  integer,pointer:: nMonths
@@ -427,6 +430,7 @@
  call mpas_pool_get_config(configs,'config_microp_scheme'    ,config_microp_scheme    )
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
+ call mpas_pool_get_config(configs,'config_urban_physics'    ,config_urban_physics    )
 
  call mpas_pool_get_config(configs,'config_conv_interval'    ,config_conv_interval    )
  call mpas_pool_get_config(configs,'config_pbl_interval'     ,config_pbl_interval     )
