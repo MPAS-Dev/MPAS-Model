@@ -936,11 +936,14 @@ USE mpas_kind_types
 
    IF (distributed_aerodynamics_option) THEN
      ZDC = 0.
-     IF (Z0_URB > MH_URB) THEN
-       FATAL_ERROR("Z0_URB is larger than MH_URB")
-     END IF
+!     IF (Z0_URB > MH_URB) THEN !not works for MH_URB=0,Z0_URB>0
+!       FATAL_ERROR("Z0_URB is larger than MH_URB")
+!     END IF
      ZR = MAX(MH_URB, 3.5)
      Z0C = MAX(Z0_URB, 0.1)
+     IF (Z0C > ZR) THEN
+       FATAL_ERROR("Z0C is larger than ZR after applying drag minima")
+     END IF
      lambda_p = MAX(0.05, MIN(1.0, LP_URB))
      lambda_f = MAX(0.05, MIN(1.0, LF_URB_S))
 
@@ -3684,13 +3687,18 @@ ENDIF
 !m
 !FS   FRC_URB2D(I)=0.
       UTYPE_URB2D(I)=0
-      distributed_aerodynamics_check: IF (distributed_aerodynamics_option) THEN 
-        IF (IVGTYP(I) == ISURBAN) THEN
-          UTYPE_URB2D(I) = 2
-        ELSE
-          UTYPE_URB2D(I) = 0
-        END IF
-      ELSE																			   
+!      distributed_aerodynamics_check: IF (distributed_aerodynamics_option) THEN 
+!        IF (IVGTYP(I) == ISURBAN) THEN
+!          UTYPE_URB2D(I) = 2
+!        ELSE
+!          UTYPE_URB2D(I) = 0
+!        END IF
+!      ELSE
+      ! Keep the drag-on default for generic urban land. Share the LCZ mapping below.
+      IF (distributed_aerodynamics_option .AND. IVGTYP(I) == ISURBAN) THEN
+         UTYPE_URB2D(I) = 2
+      ELSE IF (.NOT. distributed_aerodynamics_option .OR. use_wudapt_lcz == 1) THEN
+
         SWITCH_URB=1
 
             IF( IVGTYP(I) == ISURBAN)  THEN
@@ -3724,7 +3732,9 @@ ENDIF
             ELSE
                SWITCH_URB=0
             ENDIF
+      ENDIF
 
+      distributed_aerodynamics_check: IF (.NOT. distributed_aerodynamics_option) THEN
             IF (SWITCH_URB == 1) THEN
                UTYPE_URB = UTYPE_URB2D(I)  ! for default. high-intensity
 
