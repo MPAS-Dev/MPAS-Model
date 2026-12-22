@@ -13,6 +13,8 @@
 
  use mpas_atmphys_constants
  use mpas_atmphys_vars
+ use mpas_atmphys_date_time, only: cal_mon_day
+ use mpas_atmphys_manager, only : gmt,julday,year,xtime_m 
 
  use bl_mynn,only: bl_mynn_init
  use module_bl_mynn,only: mynn_bl_driver
@@ -78,6 +80,8 @@
 !   Laura D. Fowler (laura@ucar.edu) / 2024-02-14.
 ! * updated the MYNN PBL scheme to the sourcecode from WRF version 4.6.
 !   Laura D. Fowler (laura@ucar.edu) / 2024-02.15.
+! * Add urban anthropogenic heat flux to heating rate/tendency
+!   Cenlin He (cenlinhe@ucar.edu) / 2026-10-17
 
 
  contains
@@ -529,7 +533,7 @@
  end subroutine pbl_from_MPAS
 
 !=================================================================================================================
- subroutine pbl_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ subroutine pbl_to_MPAS(configs,diag_physics,tend_physics,sfc_input,output_urban,its,ite)
 !=================================================================================================================
 
 !input arguments:
@@ -538,15 +542,17 @@
 !inout arguments:
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: tend_physics
+ type(mpas_pool_type),intent(inout):: sfc_input
+ type(mpas_pool_type),intent(inout):: output_urban
 
  integer,intent(in):: its,ite
 
 !local variables:
- integer:: i,k,j
+ integer:: i,k,j,jmonth,jday,ihour
 
 !local pointers:
  character(len=StrKIND),pointer:: pbl_scheme
-
+ integer,pointer:: config_urban_physics,config_distributed_ahe
  integer,dimension(:),pointer:: kpbl
 
  real(kind=RKIND),dimension(:),pointer  :: hpbl
@@ -564,6 +570,7 @@
  real(kind=RKIND),dimension(:,:),pointer:: cldfrac_bl,qc_bl,qi_bl
  real(kind=RKIND),dimension(:,:),pointer:: edmf_a,edmf_ent,edmf_qc,edmf_qt,edmf_thl,edmf_w
  real(kind=RKIND),dimension(:,:),pointer:: sub_thl,sub_qv,det_thl,det_qv
+ real(kind=RKIND),dimension(:,:),pointer:: ahe_urb2d,dz8w
 
 !-----------------------------------------------------------------------------------------------------------------
 
@@ -721,6 +728,22 @@
 
  end select pbl_select
 
+! add urban anthropogenic heat flux to tendency
+ call mpas_pool_get_config(configs,'config_urban_physics',config_urban_physics)
+ call mpas_pool_get_config(configs,'config_distributed_ahe',config_distributed_ahe)
+
+ if ( (config_urban_physics == 1) .and. (config_distributed_ahe == 1) ) then
+    call mpas_pool_get_array(sfc_input,'ahe_urb2d',ahe_urb2d)
+    call mpas_pool_get_array(output_urban,'dz8w',dz8w)
+    
+    call cal_mon_day(julday, year, jmonth, jday)
+    ihour = 1 + (jmonth - 1) * 24 + mod(int(gmt + xtime_m / 60.0), 24) ! convert ihour from 0-based to 1-based
+    do i = its, ite
+       ! Volumetric heat capacity of air = 1200 J/(K m3)
+       rthblten(1,i) = rthblten(1,i) + ahe_urb2d(ihour,i)/1200.0/dz8w(1,i)
+    enddo
+ endif
+
  end subroutine pbl_to_MPAS
  
 !=================================================================================================================
@@ -754,7 +777,7 @@
  end subroutine init_pbl
 
 !=================================================================================================================
- subroutine driver_pbl(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,its,ite)
+ subroutine driver_pbl(itimestep,configs,mesh,sfc_input,diag_physics,tend_physics,output_urban,its,ite)
 !=================================================================================================================
 
 !input arguments:
@@ -768,6 +791,7 @@
  type(mpas_pool_type),intent(inout):: sfc_input
  type(mpas_pool_type),intent(inout):: diag_physics
  type(mpas_pool_type),intent(inout):: tend_physics
+ type(mpas_pool_type),intent(inout):: output_urban
 
 !local pointers:
  logical,pointer:: config_do_DAcycling, &
@@ -966,7 +990,7 @@
  end select pbl_select
 
 !copy local arrays to MPAS grid:
- call pbl_to_MPAS(configs,diag_physics,tend_physics,its,ite)
+ call pbl_to_MPAS(configs,diag_physics,tend_physics,sfc_input,output_urban,its,ite)
 
 !call mpas_log_write('--- end subroutine driver_pbl.')
 

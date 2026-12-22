@@ -10,6 +10,7 @@
  use mpas_kind_types
  use mpas_pool_routines
  use mpas_timekeeping
+ use mpas_atmphys_utilities
 
  use mpas_atmphys_driver_convection,only: init_convection
  use mpas_atmphys_driver_lsm,only: init_lsm
@@ -23,7 +24,8 @@
  use mpas_atmphys_landuse
  use mpas_atmphys_o3climatology
  use mpas_atmphys_lsm_noahmpinit,only: init_lsm_noahmp
-
+ use mpas_atmphys_sf_urbaninit,  only: init_sf_urban
+ 
  use bl_ugwpv1_ngw, only: ugwpv1_ngw_init
 
  implicit none
@@ -75,13 +77,17 @@
 !   Laura D. Fowler (laura@ucar.edu) / 2024-03-11.
 ! * added initialization of the integer variable mp_top_level to the physics_init code.
 !   Bill Skamarock / 2025-10-17 
+! * update call to subroutine init_lsm_noahmp to initialize the Noah-MP land surface scheme.
+!   Cenlin He (cenlinhe@ucar.edu) / 2026-10-01.
+! * added call to subroutine init_sf_urban to initialize the urban physics scheme.
+!   Cenlin He (cenlinhe@ucar.edu) / 2026-10-15.
 
  contains
 
 
 !=================================================================================================================
  subroutine physics_init(dminfo,stream_manager,clock,configs,mesh,diag,tend,tend_physics,state,time_lev,diag_physics, &
-                         diag_physics_noahmp,ngw_input,atm_input,sfc_input,output_noahmp)
+                         diag_physics_noahmp,ngw_input,atm_input,sfc_input,output_noahmp,diag_physics_urban,diag_physics_slucm)
 !=================================================================================================================
 
 use mpas_stream_manager
@@ -106,6 +112,8 @@ use mpas_stream_manager
  type(mpas_pool_type),intent(inout):: atm_input
  type(mpas_pool_type),intent(inout):: sfc_input
  type(mpas_pool_type),intent(inout):: output_noahmp
+ type(mpas_pool_type),intent(inout):: diag_physics_urban
+ type(mpas_pool_type),intent(inout):: diag_physics_slucm
 
 !local pointers:
  logical,pointer:: config_do_restart,    &
@@ -121,6 +129,8 @@ use mpas_stream_manager
                    config_radt_lw_scheme,    &
                    config_radt_sw_scheme
 
+ integer,pointer:: config_urban_physics
+ 
  integer,pointer:: nCellsSolve,nLags
  integer,dimension(:),pointer:: i_rainc,i_rainnc
  integer,dimension(:),pointer:: i_acswdnb,i_acswdnbc,i_acswdnt,i_acswdntc, &
@@ -177,6 +187,7 @@ use mpas_stream_manager
  call mpas_pool_get_config(configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
  call mpas_pool_get_config(configs,'config_microphysics_top' ,config_microphysics_top )
+ call mpas_pool_get_config(configs,'config_urban_physics'    ,config_urban_physics    )
 
  call mpas_pool_get_dimension(mesh,'nCellsSolve',nCellsSolve)
  call mpas_pool_get_dimension(mesh,'nLags'      ,nLags      )
@@ -419,8 +430,17 @@ use mpas_stream_manager
  if(config_lsm_scheme .ne. 'off') then
     if(config_lsm_scheme .eq. 'sf_noah') then
        call init_lsm(dminfo,mesh,configs,diag_physics,sfc_input)
+       !urban model does not work with Noah LSM in MPAS
+       if (config_urban_physics > 0) then
+          call physics_error_fatal('Noah LSM does not work with urban model in MPAS')
+       endif
     elseif(config_lsm_scheme .eq. 'sf_noahmp') then
        call init_lsm_noahmp(configs,mesh,clock,diag_physics,diag_physics_noahmp,output_noahmp,sfc_input)
+       !initialization of urban model (only work with NoahMP now)
+       if (config_urban_physics > 0) then
+          call init_sf_urban(dminfo,mesh,configs,diag_physics,sfc_input, &
+                             diag_physics_urban,diag_physics_slucm)
+       endif
     endif
  endif
 
