@@ -135,11 +135,6 @@ module atm_core_interface
       integer :: local_ierr
 
 
-      ierr = atm_setup_packages_when(configs, packages)
-      if (ierr /= 0) then
-         return
-      end if
-
       !
       ! Incremental analysis update
       !
@@ -259,6 +254,20 @@ module atm_core_interface
       end if
 
 #endif
+
+      !
+      ! Finally, set up registry-defined packages that use the 'active_when' attribute
+      ! Notes:
+      !   1) The atm_setup_packages_when routine is generated at build time in
+      !      inc/setup_packages.inc from the Registry.xml file.
+      !   2) By calling atm_setup_packages_when at the end of atm_setup_packages,
+      !      after all other packages have been set up, modifications to namelist
+      !      variables that are applied by earlier logic will be visible to the
+      !      registry-defined package logic. For example, physics options may be
+      !      converted from 'suite' to specific scheme names as part of
+      !      physics_namelist_check.
+      !
+      ierr = atm_setup_packages_when(configs, packages)
 
    end function atm_setup_packages
 
