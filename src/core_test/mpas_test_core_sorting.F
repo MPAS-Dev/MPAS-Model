@@ -133,8 +133,96 @@ module test_core_sorting
       call system_clock(count_rate=count_rate)
       call mpas_log_write('    ''worst-case'' input timing   (quicksort): $r', realArgs=(/real(count_stop - count_start) / real(count_rate)/))
       
-      err = 0
+      call test_core_test_sorting_2dint(err)
 
    end subroutine test_core_test_sorting
+
+
+   !***********************************************************************
+   !
+   !  routine test_core_test_sorting_2dint
+   !
+   !> \brief   Tests equal-key integer sorting and preservation of associated values
+   !
+   !-----------------------------------------------------------------------
+   subroutine test_core_test_sorting_2dint(err)
+
+      use mpas_sort, only : mpas_quicksort
+
+      implicit none
+
+      integer, intent(out) :: err
+
+      integer, parameter :: n = 8
+      integer :: i, m, r, pivot, nseed
+      integer, dimension(2,n) :: pairs, expected
+      integer, dimension(2) :: temp
+      integer, dimension(n) :: keys
+      integer, allocatable, dimension(:) :: seed, expected_seed, actual_seed
+      real :: rnd
+      logical :: failed
+
+      err = 0
+      call random_seed(size=nseed)
+      allocate(seed(nseed), expected_seed(nseed), actual_seed(nseed))
+      call random_seed(get=seed)
+
+      !
+      ! For equal keys, only the pivot swaps affect the associated values.
+      ! Check the permutation and random-number state, including empty and
+      ! single-element arrays.
+      !
+      do m = 0, n
+         pairs(1,:) = 42
+         pairs(2,:) = [(i, i=1,n)]
+         expected = pairs
+
+         call random_seed(put=seed)
+         if (m > 0) then
+            do r = m, min(2,m), -1
+               call random_number(rnd)
+               pivot = 1 + int(rnd * real(r-1))
+               temp(:) = expected(:,pivot)
+               expected(:,pivot) = expected(:,r)
+               expected(:,r) = temp(:)
+            end do
+         end if
+         call random_seed(get=expected_seed)
+
+         call random_seed(put=seed)
+         call mpas_quicksort(m, pairs(:,1:m))
+         call random_seed(get=actual_seed)
+
+         if (any(pairs /= expected) .or. any(actual_seed /= expected_seed)) then
+            err = err + 1
+         end if
+      end do
+      if (err /= 0) call mpas_log_write('    integer pairs, equal keys: FAILURE')
+
+      !
+      ! Mixed keys must be sorted without losing or mismatching associated values.
+      !
+      keys = [3, 1, 3, 2, 1, 2, 3, 1]
+      pairs(1,:) = keys
+      pairs(2,:) = [(i, i=1,n)]
+      call mpas_quicksort(n, pairs)
+
+      failed = any(pairs(1,1:n-1) > pairs(1,2:n))
+      do i = 1, n
+         if (count(pairs(2,:) == i) /= 1) failed = .true.
+      end do
+      if (.not. failed) then
+         failed = any(pairs(1,:) /= keys(pairs(2,:)))
+      end if
+      if (failed) then
+         err = err + 1
+         call mpas_log_write('    integer pairs, mixed keys: FAILURE')
+      end if
+
+      call random_seed(put=seed)
+      deallocate(seed, expected_seed, actual_seed)
+
+   end subroutine test_core_test_sorting_2dint
+
 
 end module test_core_sorting
