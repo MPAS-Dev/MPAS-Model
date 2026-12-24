@@ -280,8 +280,8 @@ module mpas_halo
 
         call refactor_lists(domain, groupName, iErr)
 
-        ! Logic to return early if there are no neighbors to send to
-        if ( newGroup% nGroupSendNeighbors <=0 ) then
+        ! Logic to return early if there are no neighbors to send to or receive from
+        if ( newGroup % nGroupSendNeighbors <= 0 .and. newGroup % nGroupRecvNeighbors <= 0 ) then
             return
         end if
 
@@ -622,8 +622,8 @@ module mpas_halo
                                 messageType=MPAS_LOG_CRIT)
         end if
 
-        ! Logic to return early if there are no neighbors to send to
-        if ( group% nGroupSendNeighbors <= 0 ) then
+        ! Logic to return early if there are no neighbors to send to or receive from
+        if ( group % nGroupSendNeighbors <= 0 .and. group % nGroupRecvNeighbors <= 0 ) then
             return
         end if
 
