@@ -145,6 +145,11 @@ module mpas_field_routines
        type (field1dInteger), pointer :: f_cursor
        integer :: threadNum
        integer :: i
+#ifdef MPAS_OPENACC
+       integer, dimension(:), pointer :: arr
+       integer :: defaultVal
+       integer :: d1
+#endif
 
        if(f % isPersistent) then
           return
@@ -183,11 +188,27 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             !$acc parallel loop gang vector default(present)
+             do i = 1, d1
+               arr(i) = defaultVal
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do schedule(runtime)
            do i = 1, f_cursor % dimSizes(1)
              f_cursor % array(i) = f_cursor % defaultValue
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -234,6 +255,11 @@ module mpas_field_routines
        type (field2dInteger), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j
+#ifdef MPAS_OPENACC
+       integer, dimension(:,:), pointer :: arr
+       integer :: defaultVal
+       integer :: d1, d2
+#endif
 
        if(f % isPersistent) then
           return
@@ -272,6 +298,24 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             !$acc parallel loop gang vector collapse(2) default(present)
+             do i = 1, d2
+               do j = 1, d1
+                 arr(j, i) = defaultVal
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(2) schedule(runtime)
            do i = 1, f_cursor % dimSizes(2)
              do j = 1, f_cursor % dimSizes(1)
@@ -279,6 +323,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -327,6 +372,11 @@ module mpas_field_routines
        type (field3dInteger), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j,k
+#ifdef MPAS_OPENACC
+       integer, dimension(:,:,:), pointer :: arr
+       integer :: defaultVal
+       integer :: d1, d2, d3
+#endif
 
        if(f % isPersistent) then
           return
@@ -363,6 +413,27 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             d3 = f_cursor % dimSizes(3)
+             !$acc parallel loop gang vector collapse(3) default(present)
+             do i = 1, d3
+               do j = 1, d2
+                 do k = 1, d1
+                   arr(k, j, i) = defaultVal
+                 end do
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(3) schedule(runtime)
            do i = 1, f_cursor % dimSizes(3)
              do j = 1, f_cursor % dimSizes(2)
@@ -372,6 +443,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -420,6 +492,11 @@ module mpas_field_routines
        type (field1dReal), pointer :: f_cursor
        integer :: threadNum
        integer :: i
+#ifdef MPAS_OPENACC
+       real (kind=RKIND), dimension(:), pointer :: arr
+       real (kind=RKIND) :: defaultVal
+       integer :: d1
+#endif
 
        if(f % isPersistent) then
           return
@@ -458,11 +535,27 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             !$acc parallel loop gang vector default(present)
+             do i = 1, d1
+               arr(i) = defaultVal
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do schedule(runtime)
            do i = 1, f_cursor % dimSizes(1)
              f_cursor % array(i) = f_cursor % defaultValue
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -509,6 +602,11 @@ module mpas_field_routines
        type (field2dReal), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j
+#ifdef MPAS_OPENACC
+       real (kind=RKIND), dimension(:,:), pointer :: arr
+       real (kind=RKIND) :: defaultVal
+       integer :: d1, d2
+#endif
 
        if(f % isPersistent) then
           return
@@ -547,6 +645,24 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             !$acc parallel loop gang vector collapse(2) default(present)
+             do i = 1, d2
+               do j = 1, d1
+                 arr(j, i) = defaultVal
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(2) schedule(runtime)
            do i = 1, f_cursor % dimSizes(2)
              do j = 1, f_cursor % dimSizes(1)
@@ -554,6 +670,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -600,6 +717,11 @@ module mpas_field_routines
        type (field3dReal), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j,k
+#ifdef MPAS_OPENACC
+       real (kind=RKIND), dimension(:,:,:), pointer :: arr
+       real (kind=RKIND) :: defaultVal
+       integer :: d1, d2, d3
+#endif
 
        if(f % isPersistent) then
           return
@@ -636,6 +758,27 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             d3 = f_cursor % dimSizes(3)
+             !$acc parallel loop gang vector collapse(3) default(present)
+             do i = 1, d3
+               do j = 1, d2
+                 do k = 1, d1
+                   arr(k, j, i) = defaultVal
+                 end do
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(3) schedule(runtime)
            do i = 1, f_cursor % dimSizes(3)
              do j = 1, f_cursor % dimSizes(2)
@@ -645,6 +788,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -693,6 +837,11 @@ module mpas_field_routines
        type (field4dReal), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j,k,l
+#ifdef MPAS_OPENACC
+       real (kind=RKIND), dimension(:,:,:,:), pointer :: arr
+       real (kind=RKIND) :: defaultVal
+       integer :: d1, d2, d3, d4
+#endif
 
        if(f % isPersistent) then
           return
@@ -729,6 +878,30 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             d3 = f_cursor % dimSizes(3)
+             d4 = f_cursor % dimSizes(4)
+             !$acc parallel loop gang vector collapse(4) default(present)
+             do i = 1, d4
+               do j = 1, d3
+                 do k = 1, d2
+                   do l = 1, d1
+                     arr(l, k, j, i) = defaultVal
+                   end do
+                 end do
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(4) schedule(runtime)
            do i = 1, f_cursor % dimSizes(4)
              do j = 1, f_cursor % dimSizes(3)
@@ -740,6 +913,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
@@ -790,6 +964,11 @@ module mpas_field_routines
        type (field5dReal), pointer :: f_cursor
        integer :: threadNum
        integer :: i,j,k,l,m
+#ifdef MPAS_OPENACC
+       real (kind=RKIND), dimension(:,:,:,:,:), pointer :: arr
+       real (kind=RKIND) :: defaultVal
+       integer :: d1, d2, d3, d4, d5
+#endif
 
        if(f % isPersistent) then
           return
@@ -826,6 +1005,33 @@ module mpas_field_routines
          if ( init_array ) then
          f_cursor => f
          do while(associated(f_cursor))
+#ifdef MPAS_OPENACC
+           ! Fill on the device: the array is used next by compute constructs, and a
+           ! host fill of managed memory would migrate it to the host and back every
+           ! time the scratch field is allocated.
+           if ( threadNum == 0 ) then
+             arr => f_cursor % array
+             defaultVal = f_cursor % defaultValue
+             d1 = f_cursor % dimSizes(1)
+             d2 = f_cursor % dimSizes(2)
+             d3 = f_cursor % dimSizes(3)
+             d4 = f_cursor % dimSizes(4)
+             d5 = f_cursor % dimSizes(5)
+             !$acc parallel loop gang vector collapse(5) default(present)
+             do i = 1, d5
+               do j = 1, d4
+                 do k = 1, d3
+                   do l = 1, d2
+                     do m = 1, d1
+                       arr(m, l, k, j, i) = defaultVal
+                     end do
+                   end do
+                 end do
+               end do
+             end do
+           end if
+           call mpas_threading_barrier()
+#else
            !$omp do collapse(5) schedule(runtime)
            do i = 1, f_cursor % dimSizes(5)
              do j = 1, f_cursor % dimSizes(4)
@@ -839,6 +1045,7 @@ module mpas_field_routines
              end do
            end do
            !$omp end do
+#endif
            f_cursor => f_cursor % next
          end do
          end if
