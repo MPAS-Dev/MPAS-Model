@@ -17,6 +17,7 @@ set(init_atm_core_inc
 ## core_init_atosphere
 set(init_atm_core_srcs
         mpas_atm_advection.F
+        mpas_atm_boundaries.F
         mpas_atmphys_constants.F
         mpas_atmphys_date_time.F
         mpas_atmphys_functions.F

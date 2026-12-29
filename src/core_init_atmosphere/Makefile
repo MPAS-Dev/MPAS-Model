@@ -27,7 +27,8 @@ OBJS =  \
 	mpas_stack.o \
 	mpas_kd_tree.o \
 	mpas_parse_geoindex.o \
-	mpas_geotile_manager.o
+	mpas_geotile_manager.o \
+	mpas_atm_boundaries.o
 
 all: core_hyd
 
@@ -55,6 +56,7 @@ post_build:
 mpas_init_atm_cases.o: \
 	read_geogrid.o \
 	mpas_atm_advection.o \
+	mpas_atm_boundaries.o \
 	mpas_init_atm_read_met.o \
 	mpas_init_atm_llxy.o \
 	mpas_init_atm_hinterp.o \

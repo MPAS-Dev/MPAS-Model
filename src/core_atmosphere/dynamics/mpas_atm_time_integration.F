@@ -1916,6 +1916,7 @@ module atm_time_integration
       type (mpas_pool_type), pointer :: state
       type (mpas_pool_type), pointer :: diag
       type (mpas_pool_type), pointer :: diag_physics
+      type (mpas_pool_type), pointer :: sfc_input
       type (mpas_pool_type), pointer :: mesh
       type (mpas_pool_type), pointer :: tend
       type (mpas_pool_type), pointer :: tend_physics
@@ -1968,6 +1969,7 @@ module atm_time_integration
       call mpas_pool_get_subpool(block % structs, 'tend_physics', tend_physics)
 #ifdef DO_PHYSICS
       call mpas_pool_get_subpool(block % structs, 'diag_physics', diag_physics)
+      call mpas_pool_get_subpool(block % structs, 'sfc_input', sfc_input)
 #endif
 
       !
@@ -2809,7 +2811,7 @@ module atm_time_integration
 !$OMP PARALLEL DO
         do thread=1,nThreads
            call driver_microphysics ( block % configs, mesh, state, 2, diag, diag_physics, tend_physics, tend, itimestep, &
-                                      cellSolveThreadStart(thread), cellSolveThreadEnd(thread))
+                                      cellSolveThreadStart(thread), cellSolveThreadEnd(thread), sfc_input)
         end do
 !$OMP END PARALLEL DO
         call mpas_timer_stop('microphysics')
@@ -3962,7 +3964,7 @@ module atm_time_integration
          !$acc end parallel
       else
          !$acc parallel default(present)
-         !$acc loop gang worker collapse(2)
+         !$acc loop gang worker vector collapse(2)
          do iCell=cellStart,cellEnd
             do k=1,nVertLevels
                rtheta_pp_old(k,iCell) = rtheta_pp(k,iCell)
@@ -4158,18 +4160,17 @@ module atm_time_integration
 
 
       !$acc parallel default(present)
-      !$acc loop gang worker
+      !$acc loop gang worker vector collapse(2)
       do iEdge=edgeStart,edgeEnd ! MGD do we really just need edges touching owned cells?
+!DIR$ IVDEP
+         do k=1,nVertLevels
 
          cell1 = cellsOnEdge(1,iEdge)
          cell2 = cellsOnEdge(2,iEdge)
 
          ! update edges for block-owned cells
          if (cell1 <= nCellsSolve .or. cell2 <= nCellsSolve ) then
-
-!DIR$ IVDEP
-            !$acc loop vector
-            do k=1,nVertLevels
+ 
 
 !!  unscaled 3d divergence damping
 !!               divCell1 = -(rtheta_pp(k,cell1)-rtheta_pp_old(k,cell1))*rdts
@@ -4183,8 +4184,8 @@ module atm_time_integration
                ru_p(k,iEdge) = ru_p(k,iEdge) + coef_divdamp*(divCell2-divCell1)*(1.0_RKIND - specZoneMaskEdge(iEdge)) &
                                                       /(theta_m(k,cell1)+theta_m(k,cell2))
 
-            end do
-         end if ! edges for block-owned cells
+            end if ! edges for block-owned cells
+         end do
       end do ! end loop over edges
       !$acc end parallel
 
@@ -5519,12 +5520,13 @@ module atm_time_integration
             end do
 
          end do
-
+         !$acc end parallel
          !
          !  horizontal flux divergence for upwind update
          !
 
          !  upwind flux computation
+         !$acc parallel
          !$acc loop gang worker
          do iEdge=edgeStart,edgeEnd
 
@@ -5536,15 +5538,12 @@ module atm_time_integration
                flux_upwind_tmp(k,iEdge) = dvEdge(iEdge) * dt *   &
                       (max(0.0_RKIND,uhAvg(k,iEdge))*scalar_old(k,cell1) + min(0.0_RKIND,uhAvg(k,iEdge))*scalar_old(k,cell2))
                flux_tmp(k,iEdge) = dt * flux_arr(k,iEdge) - flux_upwind_tmp(k,iEdge)
-            end do
-
-            if( config_apply_lbcs .and. (bdyMaskEdge(iEdge) == nRelaxZone) .or. (bdyMaskEdge(iEdge) == nRelaxZone-1) ) then
-               !$acc loop vector
-               do k=1,nVertLevels
+ 
+               if( config_apply_lbcs .and. (bdyMaskEdge(iEdge) == nRelaxZone) .or. (bdyMaskEdge(iEdge) == nRelaxZone-1) ) then
                   flux_tmp(k,iEdge) = 0.0_RKIND
                   flux_arr(k,iEdge) = flux_upwind_tmp(k,iEdge)
-               end do
-            end if
+               end if
+            end do
 
          end do
 
@@ -7123,16 +7122,15 @@ module atm_time_integration
       real (kind=RKIND) :: r1, r2
 
       logical, parameter :: hollingsworth=.true.
-      real (kind=RKIND) :: ke_fact, efac
+      real (kind=RKIND) :: ke_fact
       logical :: reconstruct_v
-
 
 
       !
       ! Compute height on cell edges at velocity locations
       !
       !$acc parallel default(present)
-      !$acc loop gang
+      !$acc loop gang worker
       do iEdge=edgeStart,edgeEnd
          cell1 = cellsOnEdge(1,iEdge)
          cell2 = cellsOnEdge(2,iEdge)
@@ -7145,10 +7143,9 @@ module atm_time_integration
 !  the first openmp barrier below is set so that ke_edge is computed
 !  it would be good to move this somewhere else?
 
-         efac = dcEdge(iEdge)*dvEdge(iEdge)
          !$acc loop vector
          do k=1,nVertLevels
-            ke_edge(k,iEdge) = efac*u(k,iEdge)**2
+            ke_edge(k,iEdge) = (dcEdge(iEdge)*dvEdge(iEdge))*u(k,iEdge)**2
          end do
 
       end do
@@ -7156,19 +7153,21 @@ module atm_time_integration
       !
       ! Compute circulation and relative vorticity at each vertex
       !
-      !$acc loop gang
+      !$acc loop gang worker
       do iVertex=vertexStart,vertexEnd
          !$acc loop vector
          do k=1,nVertLevels
             vorticity(k,iVertex) = 0.0_RKIND
          end do
-         !$acc loop seq
-         do i=1,vertexDegree
-            iEdge = edgesOnVertex(i,iVertex)
-            s = edgesOnVertex_sign(i,iVertex) * dcEdge(iEdge)
 !DIR$ IVDEP
-            !$acc loop vector
-            do k=1,nVertLevels
+         !$acc loop vector
+         do k=1,nVertLevels
+            !$acc loop seq
+            do i=1,vertexDegree
+               iEdge = edgesOnVertex(i,iVertex)
+               s = edgesOnVertex_sign(i,iVertex) * dcEdge(iEdge)
+
+            
                vorticity(k,iVertex) = vorticity(k,iVertex) + s * u(k,iEdge)
             end do
          end do
@@ -7183,7 +7182,7 @@ module atm_time_integration
       !
       ! Compute the divergence at each cell center
       !
-      !$acc loop gang
+      !$acc loop gang worker
       do iCell=cellStart,cellEnd
          !$acc loop vector
          do k=1,nVertLevels
@@ -7206,7 +7205,6 @@ module atm_time_integration
          end do
       end do
       !$acc end parallel
-
 
 !$OMP BARRIER
 
@@ -7280,8 +7278,10 @@ module atm_time_integration
                ke(k,iCell) = ke_fact * ke(k,iCell)
             end do
          end do
+         !$acc end parallel
 
 
+         !$acc parallel default(present)
          !$acc loop gang
          do iCell=cellStart,cellEnd
             r = invAreaCell(iCell)
@@ -7416,13 +7416,12 @@ module atm_time_integration
          !
          r = config_apvm_upwinding * dt
          !$acc parallel default(present)
-         !$acc loop gang
+         !$acc loop gang worker vector collapse(2)
          do iEdge = edgeStart,edgeEnd
-            r1 = 1.0_RKIND * invDvEdge(iEdge)
-            r2 = 1.0_RKIND * invDcEdge(iEdge)
 !DIR$ IVDEP
-            !$acc loop vector
             do k = 1,nVertLevels
+               r1 = 1.0_RKIND * invDvEdge(iEdge)
+               r2 = 1.0_RKIND * invDcEdge(iEdge)
                gradPVt(k,iEdge) = (pv_vertex(k,verticesOnEdge(2,iEdge)) - pv_vertex(k,verticesOnEdge(1,iEdge))) * r1
                gradPVn(k,iEdge) = (pv_cell(k,cellsOnEdge(2,iEdge)) - pv_cell(k,cellsOnEdge(1,iEdge))) * r2
                pv_edge(k,iEdge) = pv_edge(k,iEdge) - r * (v(k,iEdge) * gradPVt(k,iEdge) + u(k,iEdge) * gradPVn(k,iEdge))
