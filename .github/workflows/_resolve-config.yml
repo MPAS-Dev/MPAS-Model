@@ -1,0 +1,50 @@
+# Reusable workflow: get and load the container to run the workflow in.
+# The compiler and mpi type determine which container is selected.
+# The compiler and mpi type are required inputs.
+
+name: _resolve_config
+
+permissions:
+  contents: read
+
+on:
+  workflow_call:
+    inputs:
+      compiler:
+        description: 'Compiler family (gcc, nvhpc, oneapi)'
+        required: true
+        type: string
+      mpi:
+        description: 'MPI implementation (mpich, openmpi)'
+        required: true
+        type: string
+    outputs:
+      image: { value: "${{ jobs.config.outputs.image }}" }
+      sha: { value: "${{ jobs.config.outputs.sha }}" }
+
+jobs:
+  config:
+    name: Resolve Config
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    outputs:
+      image: ${{ steps.container.outputs.image }}
+      sha: ${{ steps.sha.outputs.short }}
+    steps:
+      - uses: actions/checkout@v5.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - uses: ./.github/actions/resolve-container
+        id: container
+        with:
+          compiler: ${{ inputs.compiler }}
+          mpi: ${{ inputs.mpi }}
+      - name: Short commit SHA (PR head for pull requests)
+        id: sha
+        shell: bash
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: echo "short=${SHA::7}" | tee -a "$GITHUB_OUTPUT"
+
+

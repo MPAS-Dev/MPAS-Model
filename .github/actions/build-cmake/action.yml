@@ -1,0 +1,95 @@
+# run cmake on MPAS-Model code
+# Parameters for running cmake include:
+#  - configure: run the configure step if true, run the build step if false
+#      Parameters if running configure:
+#       - verbose: run cmake with -DCMAKE_VERBOSE_MAKEFILE=ON if true
+#       - use-pio: run cmake with -DMPAS_USE_PIO=ON if true
+#       - precision: run cmake with -DMPAS_DOUBLE_PRECISION=ON if 'double'
+
+name: 'Build MPAS with cmake'
+description: 'Build MPAS-Atmosphere via cmake'
+
+inputs:
+  configure:
+    description: 'Run configure if true, run build if false'
+    required: true
+  verbose:
+    description: 'Run cmake with verbose output (true/false)'
+    required: false
+    default: 'true'
+  use-pio:
+    description: 'Use PIO library (true/false)'
+    required: false
+    default: 'false'
+  precision:
+    description: 'Floating-point precision (single or double)'
+    required: false
+    default: 'single'
+  log-file:
+    description: 'Write the cmake config output to this file as well as the job log (empty = no file)'
+    required: false
+    default: ''
+outputs:
+  precision: { value: "${{ inputs.precision }}" }
+  use-pio: { value: "${{ inputs.use-pio }}" }
+
+runs:
+  using: 'composite'
+  steps:
+    - name: configure cmake ( ${{ inputs.configure }} )
+      id: configure
+      shell: bash
+      if: inputs.configure == 'true'
+      run: |
+        echo "configuring cmake ${{ inputs.configure }}"
+        # Source container environment if available
+        # This sets NETCDF, PNETCDF, PIO, and other library paths
+        if [ -f /container/config_env.sh ]; then
+          echo "Sourcing container environment from /container/config_env.sh"
+          source /container/config_env.sh
+        fi
+
+        double_val="OFF"
+        if [[ "${{ inputs.precision }}" = "double" ]]; then
+          double_val="ON"
+        fi
+
+        logfile="/dev/null"
+        if [[ "${{ inputs.log-file }}" != "" ]]; then
+          logfile="${{ inputs.log-file }}"
+        fi
+
+        use_pio="OFF"
+        if [[ "${{ inputs.use-pio }}" = true ]]; then
+          use_pio="ON"
+        fi
+
+        verbose="ON"
+        if [[ "${{ inputs.verbose }}" != true ]]; then
+          verbose="OFF"
+        fi
+
+        echo "cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -B build |& tee -a ${logfile}"
+        cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -B build |& tee -a ${logfile}
+
+    - name: build cmake 
+      id: build_cmake
+      shell: bash
+      if: inputs.configure != 'true'
+      run: |
+        echo "cmake --build configure is ${{ inputs.configure }}"
+
+        # Source container environment if available
+        # This sets NETCDF, PNETCDF, PIO, and other library paths
+        if [ -f /container/config_env.sh ]; then
+          echo "Sourcing container environment from /container/config_env.sh"
+          source /container/config_env.sh
+        fi
+
+        logfile="/dev/null"
+        if [[ "${{ inputs.log-file }}" != "" ]]; then
+          logfile="${{ inputs.log-file }}"
+        fi
+
+        cmake --build build |& tee -a ${logfile}
+
