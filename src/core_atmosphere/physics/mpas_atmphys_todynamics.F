@@ -408,6 +408,7 @@
     enddo
 
     pbl_select: select case(trim(pbl_scheme))
+
        case('bl_mynn')
           do i = 1, nCellsSolve
           do k = 1, nVertLevels
@@ -417,6 +418,16 @@
           enddo
 
           if(trim(microp_scheme) == 'mp_thompson_aerosols') then
+             do i = 1, nCellsSolve
+             do k = 1, nVertLevels
+                tend_scalars(index_nc,k,i) = tend_scalars(index_nc,k,i) + rncblten(k,i)*mass(k,i)
+                tend_scalars(index_nifa,k,i) = tend_scalars(index_nifa,k,i) + rnifablten(k,i)*mass(k,i)
+                tend_scalars(index_nwfa,k,i) = tend_scalars(index_nwfa,k,i) + rnwfablten(k,i)*mass(k,i)
+             enddo
+             enddo
+          endif
+
+          if(trim(microp_scheme) == 'mp_tempo' .and. config_tempo_aerosolaware) then
              do i = 1, nCellsSolve
              do k = 1, nVertLevels
                 tend_scalars(index_nc,k,i) = tend_scalars(index_nc,k,i) + rncblten(k,i)*mass(k,i)
