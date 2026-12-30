@@ -69,8 +69,8 @@ runs:
           verbose="OFF"
         fi
 
-        echo "cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -B build |& tee -a ${logfile}"
-        cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -B build |& tee -a ${logfile}
+        echo "cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -DMPAS_CORES=\"atmosphere;init_atmosphere\" -B build |& tee -a ${logfile}"
+        cmake -DCMAKE_VERBOSE_MAKEFILE=${verbose} -DMPAS_DOUBLE_PRECISION=${double_val} -DMPAS_USE_PIO=${use_pio} -DMPAS_CORES="atmosphere;init_atmosphere" -B build |& tee -a ${logfile}
 
     - name: build cmake 
       id: build_cmake
