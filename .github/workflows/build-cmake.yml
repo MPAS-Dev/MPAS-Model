@@ -1,0 +1,77 @@
+# Builds the atmosphere and init_atmosphere cores via cmake.
+# Configure cmake, then build atmosphere and init atmosphere.
+
+name: "cmake: gnu + mpich (CPU)"
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - 'master'
+      - 'test-ci/**'
+  pull_request:
+    branches:
+      - 'develop'
+      - 'test-ci/**'
+
+jobs:
+  config:
+    uses: ./.github/workflows/_resolve-config.yml
+    with:
+      compiler: gcc
+      mpi: mpich
+
+  cmake:
+    needs: config
+    name: Run cmake (gcc with mpich)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    container:
+      image: ${{ needs.config.outputs.image }}
+    steps:
+      - uses: actions/checkout@v5.0.1
+        with:
+          submodules: 'true'
+          persist-credentials: false
+
+      # cmake tries to check out the mpas data repo with git; this fails when running in a docker image
+      - name: Mark directories as safe for Git
+        run: |
+          echo "STARTED=$(date +'%y-%m-%dT%H_%M')" |& tee -a $GITHUB_ENV
+          git config --global --add safe.directory '*'
+
+      - name: Configure cmake
+        id: cmake_configure
+        uses: ./.github/actions/build-cmake
+        with:
+          configure: true
+          verbose: false
+          use-pio: false
+          precision: single
+          log-file: cmake_configure.log
+
+      - name: Build with cmake
+        id: cmake_build
+        uses: ./.github/actions/build-cmake
+        with:
+          configure: false
+          log-file: cmake_build.log
+
+      - name: Summary
+        shell: bash
+        run: |
+          echo "Started: ${{ env.STARTED }} ended: $(date +%H_%M)" >> "$GITHUB_STEP_SUMMARY"
+          echo "cmake configure (precision: ${{ steps.cmake_configure.outputs.precision }} use-pio: ${{ steps.cmake_configure.outputs.use-pio }}): ${{ steps.cmake_configure.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "cmake build: ${{ steps.cmake_build.outcome }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: cmake-logs-${{ needs.config.outputs.sha }}-${{ env.STARTED }}
+          path: |
+            cmake_configure.log
+            cmake_build.log
+          if-no-files-found: ignore
+          retention-days: 7
+
