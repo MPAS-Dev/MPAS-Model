@@ -155,6 +155,7 @@
                    config_deepsoiltemp_update
 
  character(len=StrKIND),pointer:: config_convection_scheme, &
+                                  config_microp_scheme,     &
                                   config_radt_lw_scheme,    &
                                   config_radt_sw_scheme
 
@@ -185,6 +186,7 @@
 !call mpas_log_write('--- enter subroutine physics_timetracker: itimestep = $i', intArgs=(/itimestep/))
 
  call mpas_pool_get_config(domain%blocklist%configs,'config_convection_scheme',config_convection_scheme)
+ call mpas_pool_get_config(domain%blocklist%configs,'config_microp_scheme'    ,config_microp_scheme    )
  call mpas_pool_get_config(domain%blocklist%configs,'config_radt_lw_scheme'   ,config_radt_lw_scheme   )
  call mpas_pool_get_config(domain%blocklist%configs,'config_radt_sw_scheme'   ,config_radt_sw_scheme   )
 
@@ -341,7 +343,7 @@
 
 !check to see if it is time to apply limit to the accumulated rain due to cloud microphysics
 !and convection:
- if(trim(config_convection_scheme) /= "off") then
+ if(trim(config_convection_scheme) /= "off" .or. trim(config_microp_scheme) /= "off") then
     l_acrain = .false.
     if(mpas_is_alarm_ringing(clock,acrainAlarmID,acrainTimeStep,ierr=ierr)) then
        call mpas_reset_clock_alarm(clock,acrainAlarmID,acrainTimeStep,ierr=ierr)
