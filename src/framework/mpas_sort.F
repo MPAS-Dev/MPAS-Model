@@ -280,8 +280,11 @@ if (top > 1000) call mpas_log_write('Quicksort exhausted its stack.', MPAS_LOG_E
       integer, dimension(2) :: temp
       integer, dimension(1000) :: lstack, rstack
       real :: rnd
+      logical :: all_equal
 
       if (nArray < 1) return
+
+      all_equal = all(array(1,:) == array(1,1))
 
       top = 1
       lstack(top) = 1
@@ -301,15 +304,20 @@ if (top > 1000) call mpas_log_write('Quicksort exhausted its stack.', MPAS_LOG_E
          array(:,pivot) = array(:,r)
          array(:,r) = temp(:)
 
-         s = l
-         do i=l,r-1
-            if (array(1,i) <= pivot_value) then
-               temp(:) = array(:,s)
-               array(:,s) = array(:,i)
-               array(:,i) = temp(:)
-               s = s + 1
-            end if
-         end do
+         ! Equal keys would advance s to r with only self-swaps.
+         if (all_equal) then
+            s = r
+         else
+            s = l
+            do i=l,r-1
+               if (array(1,i) <= pivot_value) then
+                  temp(:) = array(:,s)
+                  array(:,s) = array(:,i)
+                  array(:,i) = temp(:)
+                  s = s + 1
+               end if
+            end do
+         end if
 
          temp(:) = array(:,s)
          array(:,s) = array(:,r)
