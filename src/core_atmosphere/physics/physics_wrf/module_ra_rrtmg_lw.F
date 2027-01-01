@@ -11582,6 +11582,7 @@ CONTAINS
                        lwupt,lwuptc,lwdnt,lwdntc,                 &
                        lwupb,lwupbc,lwdnb,lwdnbc,                 &
                        lwupflx, lwupflxc, lwdnflx, lwdnflxc,      &
+                       co2,                                       &
                        ids,ide, jds,jde, kds,kde,                 & 
                        ims,ime, jms,jme, kms,kme,                 &
                        its,ite, jts,jte, kts,kte                  &
@@ -11600,6 +11601,7 @@ CONTAINS
  integer,intent(in):: has_reqc,has_reqi,has_reqs
  integer,intent(in),optional:: o3input
 
+ real,intent(in):: co2
  real,intent(in),dimension(ims:ime,jms:jme):: emiss,tsk,snow,xice,xland,xlat
 
  real,intent(in),dimension(ims:ime,kms:kme,jms:jme):: t3d,p3d,pi3d
@@ -11670,8 +11672,8 @@ CONTAINS
 
 !--- set trace gas volume mixing ratios, 2005 values, IPCC (2007):
 !carbon dioxide (379 ppmv)
- real :: co2
- data co2 / 379.e-6 / 
+!real :: co2
+!data co2 / 379.e-6 /    NB: co2 is now provided through the argument list
 !methane (1774 ppbv)
  real :: ch4
  data ch4 / 1774.e-9 / 

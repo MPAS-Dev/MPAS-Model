@@ -12,7 +12,8 @@
 
  implicit none
  private
- public:: radconst
+ public:: radconst,     &
+          co2_estimate
 
  contains
 
@@ -59,6 +60,33 @@
    solcon=solcon_0*eccfac
 
  end subroutine radconst
+
+!=================================================================================================================
+ real(kind=RKIND) function co2_estimate(year,julian)
+!=================================================================================================================
+
+! CO2 volume mixing ratio (mol/mol) from the WRF v4.2 function of the year (J. Dudhia), here
+! evaluated at the fractional year so that the value increases smoothly through the year.
+
+ integer, intent(in) :: year
+ real(kind=RKIND),intent(in):: julian
+
+ real(kind=RKIND) :: rdays,ryear
+ integer :: ny1, ny2, ny3
+
+!-----------------------------------------------------------------------------------------------------------------
+
+ rdays = 365._RKIND
+ ny1 = mod(year,4)
+ ny2 = mod(year,100)
+ ny3 = mod(year,400)
+ if( (ny1.eq.0 .and. ny2.ne.0) .or. ny3.eq.0 ) rdays = 366._RKIND
+ ryear = real(year,RKIND)+julian/rdays
+
+! CO2 function from WRF v4.2:
+ co2_estimate = (280._RKIND + 90._RKIND*exp(0.02_RKIND*(ryear-2000._RKIND)))*1.e-6_RKIND
+
+ end function co2_estimate
 
 !=================================================================================================================
  end module mpas_atmphys_radiation_utils
